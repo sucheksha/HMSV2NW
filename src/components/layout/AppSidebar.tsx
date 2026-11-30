@@ -34,7 +34,8 @@ import {
   Menu,
   X,
   PanelLeftClose,
-  PanelLeftOpen, ScanLine,
+  PanelLeftOpen,
+  ScanLine,
   type LucideIcon,
 } from "lucide-react";
 
@@ -174,11 +175,6 @@ const ADMIN_NAV: NavGroup[] = [
         label: "Staff",
         to: "/module/staff",
         icon: UserCog,
-      },
-      {
-        label: "Doctors",
-        to: "/module/doctors",
-        icon: Stethoscope,
       },
     ],
   },

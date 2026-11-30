@@ -10,6 +10,7 @@ import InvestigationPage from "@/modules/master/Investigation/InvestigationPage"
 import LocationPage from "@/modules/master/location/LocationPage";
 import RolePage from "@/modules/master/roles/RolePage";
 import ImagingScanningPage from "@/modules/master/imaging-scanning/imaging-scanning";
+import StaffPage from "@/modules/staff/StaffPage";
 export const Route = createFileRoute("/_app/module/$name")({
   component: ModuleStub,
 });
@@ -47,7 +48,9 @@ function ModuleStub() {
   if (name === "roles") {
     return <RolePage />;
   }
-
+  if (name === "staff") {
+    return <StaffPage />;
+  }
   const { user } = useAuth();
 
   const title = humanize(name);

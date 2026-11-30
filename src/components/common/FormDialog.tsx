@@ -14,20 +14,29 @@ interface FormDialogProps {
   title: string;
   description?: string;
   children: ReactNode;
+  className?: string;
 }
 
-export function FormDialog({ open, onOpenChange, title, description, children }: FormDialogProps) {
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  className = "",
+}: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="
+        className={`
           w-[calc(100%-2rem)]
           max-h-[90vh]
           max-w-lg
           overflow-y-auto
           rounded-xl
           p-6
-        "
+          ${className}
+        `}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

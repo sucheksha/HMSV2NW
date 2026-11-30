@@ -1,0 +1,1111 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Users,
+  Monitor,
+  UserRound,
+  CheckCircle2,
+  PauseCircle,
+  Plus,
+  Eye,
+  Pencil,
+  Trash2,
+  MoreHorizontal,
+  RefreshCw,
+  Filter,
+  Download,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { PageContainer } from "@/components/common/PageContainer";
+import { KpiCard } from "@/components/common/KpiCard/KpiCard";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { FormDialog } from "@/components/common/FormDialog";
+import { SearchInput } from "@/components/common/SearchInput";
+import { RefreshButton } from "@/components/common/RefreshButton";
+
+import {
+  DataTable,
+  DataTablePageSize,
+  DataTablePagination,
+  DataTableSelection,
+  type DataTableColumn,
+} from "@/components/common/DataTable";
+
+import { DataTableSkeleton } from "@/components/common/DataTable/DataTableSkeleton";
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+
+import { StaffForm } from "./StaffForm";
+import { StaffDetails } from "./StaffDetails";
+
+import { getStaff, getStaffById, createStaff, updateStaff, deleteStaff } from "./staff.service";
+
+import type {
+  Staff,
+  StaffListQuery,
+  StaffPagination,
+  CreateStaffRequest,
+  UpdateStaffRequest,
+  StaffStatus,
+  StaffAccountType,
+} from "./staff.types";
+
+import { getDepartments } from "@/modules/master/department/department.service";
+import { getRoles } from "@/modules/master/roles/role.service";
+
+import type { Department } from "@/modules/master/department/department.types";
+import type { Role } from "@/modules/master/roles/role.types";
+
+// ==========================================
+// 1. Types
+// ==========================================
+
+type AccountTab = "ALL" | "SYSTEM_USER" | "EMPLOYEE_ONLY";
+
+interface StaffKpis {
+  totalStaff: number;
+  systemUsers: number;
+  employeeOnly: number;
+  activeStaff: number;
+  inactiveStaff: number;
+}
+
+const DEFAULT_PAGINATION: StaffPagination = {
+  totalRecords: 0,
+  currentPage: 1,
+  totalPages: 1,
+  limit: 10,
+  hasNextPage: false,
+  hasPreviousPage: false,
+};
+
+const EMPTY_KPIS: StaffKpis = {
+  totalStaff: 0,
+  systemUsers: 0,
+  employeeOnly: 0,
+  activeStaff: 0,
+  inactiveStaff: 0,
+};
+
+// ==========================================
+// 2. Helper Functions
+// ==========================================
+
+const getDepartmentName = (staff: Staff, departments: Department[]): string => {
+  const department = staff.departmentId;
+
+  if (!department) return "-";
+
+  if (typeof department !== "string") {
+    return department.departmentName;
+  }
+
+  return departments.find((item) => item._id === department)?.departmentName ?? "-";
+};
+
+const getDesignationName = (staff: Staff, designations: Role[]): string => {
+  const designation = staff.designationId;
+
+  if (!designation) return "-";
+
+  if (typeof designation !== "string") {
+    return designation.roleName;
+  }
+
+  return designations.find((item) => item._id === designation)?.roleName ?? "-";
+};
+
+const formatLabel = (value?: string | null): string => {
+  if (!value) return "-";
+
+  return value
+    .split("_")
+    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+    .join(" ");
+};
+
+const getStatusVariant = (
+  status: StaffStatus,
+): "default" | "secondary" | "destructive" | "outline" => {
+  switch (status) {
+    case "ACTIVE":
+      return "default";
+    case "INACTIVE":
+      return "secondary";
+    case "DISABLED":
+      return "destructive";
+    default:
+      return "outline";
+  }
+};
+
+const getInitials = (name: string): string => {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+};
+
+// ==========================================
+// 3. Staff Page
+// ==========================================
+
+export default function StaffPage() {
+  // ----------------------------------------
+  // Main Data
+  // ----------------------------------------
+
+  const [staffList, setStaffList] = useState<Staff[]>([]);
+  const [pagination, setPagination] = useState<StaffPagination>(DEFAULT_PAGINATION);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // ----------------------------------------
+  // KPI Data
+  // ----------------------------------------
+
+  const [kpis, setKpis] = useState<StaffKpis>(EMPTY_KPIS);
+  const [kpiLoading, setKpiLoading] = useState(true);
+
+  // ----------------------------------------
+  // Master Data
+  // ----------------------------------------
+
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [designations, setDesignations] = useState<Role[]>([]);
+
+  // ----------------------------------------
+  // Search and Filters
+  // ----------------------------------------
+
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  const [accountTab, setAccountTab] = useState<AccountTab>("ALL");
+
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [designationFilter, setDesignationFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [employmentFilter, setEmploymentFilter] = useState("ALL");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+
+  // ----------------------------------------
+  // Pagination
+  // ----------------------------------------
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+
+  // ----------------------------------------
+  // Dialogs
+  // ----------------------------------------
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
+
+  const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
+
+  // ----------------------------------------
+  // Selection
+  // ----------------------------------------
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // ========================================
+  // 4. Search Debounce
+  // ========================================
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  // ========================================
+  // 5. Build Server Query
+  // ========================================
+
+  const queryParams = useMemo<StaffListQuery>(() => {
+    const params: StaffListQuery = {
+      page,
+      limit,
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    };
+
+    if (debouncedSearch) {
+      params.search = debouncedSearch;
+    }
+
+    if (accountTab !== "ALL") {
+      params.accountType = accountTab as StaffAccountType;
+    }
+
+    if (departmentFilter !== "ALL") {
+      params.departmentId = departmentFilter;
+    }
+
+    if (designationFilter !== "ALL") {
+      params.designationId = designationFilter;
+    }
+
+    if (statusFilter !== "ALL") {
+      params.status = statusFilter as StaffStatus;
+    }
+
+    if (employmentFilter !== "ALL") {
+      params.employmentType = employmentFilter as StaffListQuery["employmentType"];
+    }
+
+    return params;
+  }, [
+    page,
+    limit,
+    debouncedSearch,
+    accountTab,
+    departmentFilter,
+    designationFilter,
+    statusFilter,
+    employmentFilter,
+  ]);
+
+  // ========================================
+  // 6. Fetch Staff - Server-side Pagination
+  // ========================================
+
+  const fetchStaff = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const result = await getStaff(queryParams);
+
+      setStaffList(result.staff);
+      setPagination(result.pagination);
+      setSelectedIds([]);
+    } catch (error) {
+      console.error("Failed to fetch staff:", error);
+      toast.error("Unable to load staff records.");
+      setStaffList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [queryParams]);
+
+  useEffect(() => {
+    void fetchStaff();
+  }, [fetchStaff]);
+
+  // ========================================
+  // 7. Fetch KPI Statistics
+  // ========================================
+
+  const fetchKpis = useCallback(async () => {
+    setKpiLoading(true);
+
+    try {
+      const [total, systemUsers, employeeOnly, active, inactive, disabled] = await Promise.all([
+        getStaff({ page: 1, limit: 1 }),
+        getStaff({
+          page: 1,
+          limit: 1,
+          accountType: "SYSTEM_USER",
+        }),
+        getStaff({
+          page: 1,
+          limit: 1,
+          accountType: "EMPLOYEE_ONLY",
+        }),
+        getStaff({
+          page: 1,
+          limit: 1,
+          status: "ACTIVE",
+        }),
+        getStaff({
+          page: 1,
+          limit: 1,
+          status: "INACTIVE",
+        }),
+        getStaff({
+          page: 1,
+          limit: 1,
+          status: "DISABLED",
+        }),
+      ]);
+
+      setKpis({
+        totalStaff: total.pagination.totalRecords,
+        systemUsers: systemUsers.pagination.totalRecords,
+        employeeOnly: employeeOnly.pagination.totalRecords,
+        activeStaff: active.pagination.totalRecords,
+        inactiveStaff: inactive.pagination.totalRecords + disabled.pagination.totalRecords,
+      });
+    } catch (error) {
+      console.error("Failed to fetch staff KPIs:", error);
+      toast.error("Unable to load staff statistics.");
+    } finally {
+      setKpiLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchKpis();
+  }, [fetchKpis]);
+
+  // ========================================
+  // 8. Fetch Master Dropdown Data
+  // ========================================
+
+  const fetchMasterData = useCallback(async () => {
+    try {
+      const [departmentData, roleResponse] = await Promise.all([
+        getDepartments(),
+        getRoles({ page: 1, limit: 100 }),
+      ]);
+
+      setDepartments(departmentData);
+
+      setDesignations(roleResponse.data.roles);
+    } catch (error) {
+      console.error("Failed to fetch staff master data:", error);
+      toast.error("Unable to load department/designation filters.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchMasterData();
+  }, [fetchMasterData]);
+
+  // ========================================
+  // 9. Refresh
+  // ========================================
+
+  const handleRefresh = async () => {
+    await Promise.all([fetchStaff(), fetchKpis()]);
+  };
+
+  // ========================================
+  // 10. Account Tabs
+  // ========================================
+
+  const handleAccountTabChange = (tab: AccountTab) => {
+    setAccountTab(tab);
+    setPage(1);
+    setSelectedIds([]);
+  };
+
+  // ========================================
+  // 11. Filter Changes
+  // ========================================
+
+  const handleFilterChange = (setter: (value: string) => void, value: string) => {
+    setter(value);
+    setPage(1);
+    setSelectedIds([]);
+  };
+
+  const clearFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
+
+    setAccountTab("ALL");
+
+    setDepartmentFilter("ALL");
+    setDesignationFilter("ALL");
+    setStatusFilter("ALL");
+    setEmploymentFilter("ALL");
+
+    setShowMoreFilters(false);
+
+    setPage(1);
+    setSelectedIds([]);
+  };
+
+  // ========================================
+  // 12. Selection
+  // ========================================
+
+  const allPageSelected =
+    staffList.length > 0 && staffList.every((staff) => selectedIds.includes(staff._id));
+
+  const handleSelectAll = (checked: boolean) => {
+    setSelectedIds(checked ? staffList.map((staff) => staff._id) : []);
+  };
+
+  const handleSelectRow = (staffId: string, checked: boolean) => {
+    setSelectedIds((previous) =>
+      checked ? [...previous, staffId] : previous.filter((id) => id !== staffId),
+    );
+  };
+
+  // ========================================
+  // 13. Add Staff
+  // ========================================
+
+  const handleAddStaff = () => {
+    setEditingStaff(null);
+    setFormOpen(true);
+  };
+
+  // ========================================
+  // 14. View Staff
+  // ========================================
+
+  const handleViewStaff = async (staff: Staff) => {
+    try {
+      const fullStaff = await getStaffById(staff._id);
+
+      setSelectedStaff(fullStaff);
+      setDetailsOpen(true);
+    } catch (error) {
+      console.error("Failed to fetch staff details:", error);
+      toast.error("Unable to load staff details.");
+    }
+  };
+
+  // ========================================
+  // 15. Edit Staff
+  // ========================================
+
+  const handleEditStaff = async (staff: Staff) => {
+    try {
+      const fullStaff = await getStaffById(staff._id);
+
+      setEditingStaff(fullStaff);
+      setFormOpen(true);
+    } catch (error) {
+      console.error("Failed to fetch staff:", error);
+      toast.error("Unable to load staff for editing.");
+    }
+  };
+
+  // ========================================
+  // 16. Submit Staff Form
+  // ========================================
+
+  const handleFormSubmit = async (data: CreateStaffRequest | UpdateStaffRequest) => {
+    if (saving) return;
+
+    setSaving(true);
+
+    try {
+      if (editingStaff) {
+        await updateStaff(editingStaff._id, data as UpdateStaffRequest);
+
+        toast.success("Staff updated successfully.");
+      } else {
+        await createStaff(data as CreateStaffRequest);
+
+        toast.success("Staff created successfully.");
+      }
+
+      setFormOpen(false);
+      setEditingStaff(null);
+
+      await Promise.all([fetchStaff(), fetchKpis()]);
+    } catch (error) {
+      console.error("Staff form submission failed:", error);
+      toast.error(error instanceof Error ? error.message : "Unable to save staff.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ========================================
+  // 17. Delete Staff
+  // ========================================
+
+  const handleDeleteClick = (staff: Staff) => {
+    setSelectedStaff(staff);
+    setDeleteOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!selectedStaff || deleting) return;
+
+    setDeleting(true);
+
+    try {
+      await deleteStaff(selectedStaff._id);
+
+      toast.success("Staff deleted successfully.");
+
+      setDeleteOpen(false);
+      setSelectedStaff(null);
+
+      await Promise.all([fetchStaff(), fetchKpis()]);
+    } catch (error) {
+      console.error("Failed to delete staff:", error);
+      toast.error(error instanceof Error ? error.message : "Unable to delete staff.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // ========================================
+  // 18. Table Columns
+  // ========================================
+
+  const columns: DataTableColumn<Staff>[] = [
+    {
+      key: "selection",
+      header: "",
+      headerClassName: "w-12",
+      cellClassName: "w-12",
+      render: (staff) => (
+        <DataTableSelection
+          checked={selectedIds.includes(staff._id)}
+          onCheckedChange={(checked) => handleSelectRow(staff._id, checked)}
+        />
+      ),
+    },
+    {
+      key: "serial",
+      header: "#",
+      headerClassName: "w-12 text-center",
+      cellClassName: "text-center",
+      render: (staff) =>
+        (pagination.currentPage - 1) * pagination.limit +
+        staffList.findIndex((item) => item._id === staff._id) +
+        1,
+    },
+    {
+      key: "employeeId",
+      header: "Employee ID",
+      cellClassName: "font-medium whitespace-nowrap",
+      render: (staff) => staff.employeeId,
+    },
+    {
+      key: "staffName",
+      header: "Staff Name",
+      cellClassName: "min-w-[220px]",
+      render: (staff) => (
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+            {getInitials(staff.displayName)}
+          </div>
+
+          <div className="min-w-0">
+            <p className="font-semibold text-foreground">{staff.displayName}</p>
+
+            <p className="max-w-[200px] truncate text-xs text-muted-foreground">
+              {staff.email || staff.mobileNumber || "-"}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "department",
+      header: "Department",
+      render: (staff) => getDepartmentName(staff),
+    },
+    {
+      key: "designation",
+      header: "Designation",
+      render: (staff) => getDesignationName(staff),
+    },
+    {
+      key: "accountType",
+      header: "Account Type",
+      render: (staff) => (
+        <Badge
+          variant={staff.accountType === "SYSTEM_USER" ? "default" : "outline"}
+          className="whitespace-nowrap"
+        >
+          {formatLabel(staff.accountType)}
+        </Badge>
+      ),
+    },
+    {
+      key: "employmentType",
+      header: "Employment",
+      render: (staff) => formatLabel(staff.employmentType),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (staff) => (
+        <Badge variant={getStatusVariant(staff.status)} className="whitespace-nowrap">
+          {formatLabel(staff.status)}
+        </Badge>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      headerClassName: "text-center",
+      cellClassName: "text-center",
+      render: (staff) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="gap-2">
+              Actions
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => void handleViewStaff(staff)}>
+              <Eye className="mr-2 h-4 w-4" />
+              View Details
+            </DropdownMenuItem>
+
+            <DropdownMenuItem onClick={() => void handleEditStaff(staff)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit Staff
+            </DropdownMenuItem>
+
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onClick={() => handleDeleteClick(staff)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete Staff
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+    },
+  ];
+
+  // ========================================
+  // 19. Initial Loading Skeleton
+  // ========================================
+
+  if (loading && staffList.length === 0 && page === 1) {
+    return (
+      <PageContainer>
+        <DataTableSkeleton rows={8} columns={10} statCards={5} showHeader showTabs showToolbar />
+      </PageContainer>
+    );
+  }
+
+  // ========================================
+  // 20. Main UI
+  // ========================================
+
+  return (
+    <PageContainer>
+      {/* ================================== */}
+      {/* PAGE HEADER */}
+      {/* ================================== */}
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Users className="h-6 w-6" />
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Staff Management</h1>
+
+            <p className="text-sm text-muted-foreground">
+              Manage hospital staff, their details, and system access.
+            </p>
+          </div>
+        </div>
+
+        <Button onClick={handleAddStaff}>
+          <Plus className="mr-2 h-4 w-4" />
+          Add Staff
+        </Button>
+      </div>
+
+      {/* ================================== */}
+      {/* KPI CARDS */}
+      {/* ================================== */}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <KpiCard
+          title="Total Staff"
+          value={kpis.totalStaff}
+          description="All registered staff members"
+          icon={Users}
+          className="border-primary/20 bg-primary/5"
+          iconClassName="bg-primary/10 text-primary"
+        />
+
+        <KpiCard
+          title="System Users"
+          value={kpis.systemUsers}
+          description="Staff with HMS login access"
+          icon={Monitor}
+          className="border-blue-200 bg-blue-50/50"
+          iconClassName="bg-blue-100 text-blue-600"
+        />
+
+        <KpiCard
+          title="Employee Only"
+          value={kpis.employeeOnly}
+          description="Staff without HMS login access"
+          icon={UserRound}
+          className="border-violet-200 bg-violet-50/50"
+          iconClassName="bg-violet-100 text-violet-600"
+        />
+
+        <KpiCard
+          title="Active Staff"
+          value={kpis.activeStaff}
+          description="Currently active accounts"
+          icon={CheckCircle2}
+          className="border-emerald-200 bg-emerald-50/50"
+          iconClassName="bg-emerald-100 text-emerald-600"
+        />
+
+        <KpiCard
+          title="Inactive Staff"
+          value={kpis.inactiveStaff}
+          description="Inactive or disabled accounts"
+          icon={PauseCircle}
+          className="border-rose-200 bg-rose-50/50"
+          iconClassName="bg-rose-100 text-rose-600"
+        />
+      </div>
+
+      {/* ================================== */}
+      {/* STAFF LIST CONTAINER */}
+      {/* ================================== */}
+
+      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        {/* LIST HEADER */}
+
+        <div className="flex flex-col justify-between gap-4 border-b p-5 lg:flex-row lg:items-center">
+          <div>
+            <h2 className="text-lg font-semibold">Staff List</h2>
+
+            <p className="text-sm text-muted-foreground">
+              Total Records: {pagination.totalRecords}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <RefreshButton onRefresh={handleRefresh} loading={loading || kpiLoading} />
+
+            <Button
+              variant="outline"
+              onClick={() =>
+                toast.info("Staff export will be connected after the listing is finalized.")
+              }
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Export
+            </Button>
+          </div>
+        </div>
+
+        {/* ================================== */}
+        {/* ACCOUNT TYPE TABS */}
+        {/* ================================== */}
+
+        <div className="flex flex-wrap gap-2 border-b p-4">
+          <Button
+            size="sm"
+            variant={accountTab === "ALL" ? "default" : "outline"}
+            onClick={() => handleAccountTabChange("ALL")}
+          >
+            All Staff ({kpis.totalStaff})
+          </Button>
+
+          <Button
+            size="sm"
+            variant={accountTab === "SYSTEM_USER" ? "default" : "outline"}
+            onClick={() => handleAccountTabChange("SYSTEM_USER")}
+          >
+            System Users ({kpis.systemUsers})
+          </Button>
+
+          <Button
+            size="sm"
+            variant={accountTab === "EMPLOYEE_ONLY" ? "default" : "outline"}
+            onClick={() => handleAccountTabChange("EMPLOYEE_ONLY")}
+          >
+            Employee Only ({kpis.employeeOnly})
+          </Button>
+        </div>
+
+        {/* ================================== */}
+        {/* SEARCH AND FILTER TOOLBAR */}
+        {/* ================================== */}
+
+        <div className="space-y-3 border-b p-4">
+          <div className="flex flex-col gap-3 xl:flex-row">
+            <SearchInput
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              placeholder="Search by name, Employee ID, email, mobile..."
+              containerClassName="w-full xl:flex-1"
+            />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:w-auto">
+              {/* Department */}
+
+              <Select
+                value={departmentFilter}
+                onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
+              >
+                <SelectTrigger className="w-full sm:w-[170px]">
+                  <SelectValue placeholder="Department" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="ALL">All Departments</SelectItem>
+
+                  {departments
+                    .filter((department) => department.status === "ACTIVE")
+                    .map((department) => (
+                      <SelectItem key={department._id} value={department._id}>
+                        {department.departmentName}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+
+              {/* Designation */}
+
+              <Select
+                value={designationFilter}
+                onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
+              >
+                <SelectTrigger className="w-full sm:w-[170px]">
+                  <SelectValue placeholder="Designation" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="ALL">All Designations</SelectItem>
+
+                  {designations
+                    .filter((designation) => designation.status === "ACTIVE")
+                    .map((designation) => (
+                      <SelectItem key={designation._id} value={designation._id}>
+                        {designation.roleName}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+
+              {/* Status */}
+
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
+              >
+                <SelectTrigger className="w-full sm:w-[150px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="ALL">All Status</SelectItem>
+                  <SelectItem value="ACTIVE">Active</SelectItem>
+                  <SelectItem value="INACTIVE">Inactive</SelectItem>
+                  <SelectItem value="DISABLED">Disabled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowMoreFilters((previous) => !previous)}
+            >
+              <Filter className="mr-2 h-4 w-4" />
+              More Filters
+            </Button>
+          </div>
+
+          {/* MORE FILTERS */}
+
+          {showMoreFilters && (
+            <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center">
+              <Select
+                value={employmentFilter}
+                onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
+              >
+                <SelectTrigger className="w-full sm:w-[200px]">
+                  <SelectValue placeholder="Employment Type" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="ALL">All Employment Types</SelectItem>
+                  <SelectItem value="FULL_TIME">Full Time</SelectItem>
+                  <SelectItem value="PART_TIME">Part Time</SelectItem>
+                  <SelectItem value="CONTRACT">Contract</SelectItem>
+                  <SelectItem value="VISITING">Visiting</SelectItem>
+                  <SelectItem value="TRAINEE">Trainee</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                Clear All Filters
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* ================================== */}
+        {/* SELECT ALL */}
+        {/* ================================== */}
+
+        <div className="flex items-center gap-3 border-b px-5 py-3">
+          <Checkbox
+            checked={allPageSelected}
+            onCheckedChange={(checked) => handleSelectAll(checked === true)}
+            aria-label="Select all staff on this page"
+          />
+
+          <span className="text-sm text-muted-foreground">Select all on this page</span>
+
+          {selectedIds.length > 0 && (
+            <span className="text-sm font-medium text-primary">{selectedIds.length} selected</span>
+          )}
+        </div>
+
+        {/* ================================== */}
+        {/* STAFF TABLE */}
+        {/* ================================== */}
+
+        <div className="w-full overflow-x-auto">
+          <DataTable
+            columns={columns}
+            data={staffList}
+            getRowKey={(staff) => staff._id}
+            loading={loading}
+            emptyMessage="No staff records found."
+          />
+        </div>
+
+        {/* ================================== */}
+        {/* TABLE FOOTER / PAGINATION */}
+        {/* ================================== */}
+
+        <div className="flex flex-col justify-between gap-4 border-t p-4 sm:flex-row sm:items-center">
+          <p className="text-sm text-muted-foreground">
+            Showing{" "}
+            {pagination.totalRecords === 0
+              ? 0
+              : (pagination.currentPage - 1) * pagination.limit + 1}{" "}
+            to {Math.min(pagination.currentPage * pagination.limit, pagination.totalRecords)} of{" "}
+            {pagination.totalRecords} records
+          </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
+            <DataTablePageSize
+              value={limit}
+              onChange={(value) => {
+                setLimit(value);
+                setPage(1);
+              }}
+            />
+
+            <DataTablePagination
+              currentPage={pagination.currentPage}
+              totalPages={Math.max(1, pagination.totalPages)}
+              onPageChange={setPage}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ================================== */}
+      {/* ADD / EDIT STAFF DIALOG */}
+      {/* ================================== */}
+
+      <FormDialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+
+          if (!open) {
+            setEditingStaff(null);
+          }
+        }}
+        title={editingStaff ? "Edit Staff" : "Add New Staff"}
+        description={
+          editingStaff
+            ? "Update staff information."
+            : "Enter the details to register a new staff member."
+        }
+        className="sm:max-w-3xl lg:max-w-5xl"
+      >
+        <StaffForm
+          staff={editingStaff}
+          saving={saving}
+          onSubmit={handleFormSubmit}
+          onCancel={() => {
+            setFormOpen(false);
+            setEditingStaff(null);
+          }}
+        />
+      </FormDialog>
+
+      {/* ================================== */}
+      {/* STAFF DETAILS DIALOG */}
+      {/* ================================== */}
+
+      <FormDialog
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        title="Staff Details"
+        description="Complete staff profile and information."
+        className="sm:max-w-3xl lg:max-w-5xl"
+      >
+        {selectedStaff && (
+          <StaffDetails
+            staff={selectedStaff}
+            onEdit={() => {
+              const staff = selectedStaff;
+
+              setDetailsOpen(false);
+              setEditingStaff(staff);
+              setFormOpen(true);
+            }}
+            onClose={() => setDetailsOpen(false)}
+          />
+        )}
+      </FormDialog>
+
+      {/* ================================== */}
+      {/* DELETE CONFIRMATION */}
+      {/* ================================== */}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete Staff"
+        description={`Are you sure you want to delete ${selectedStaff?.displayName ?? "this staff member"}? This action will soft-delete the staff record.`}
+        confirmText="Delete Staff"
+        destructive
+        loading={deleting}
+        onConfirm={handleDeleteConfirm}
+      />
+    </PageContainer>
+  );
+}
