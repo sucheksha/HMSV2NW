@@ -8,6 +8,8 @@ import {
   Plus,
   Eye,
   Pencil,
+  Printer,
+  FileDown,
   Trash2,
   MoreHorizontal,
   RefreshCw,
@@ -15,7 +17,8 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
-
+import * as XLSX from "xlsx";
+import { downloadTablePDF } from "@/components/common/pdfExport";
 import { PageContainer } from "@/components/common/PageContainer";
 import { KpiCard } from "@/components/common/KpiCard/KpiCard";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -224,11 +227,14 @@ export default function StaffPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-
+  const [deleteTargetIds, setDeleteTargetIds] = useState<string[]>([]);
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
 
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
-
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<Staff | null>(null);
+  const [nextStatus, setNextStatus] = useState<"ACTIVE" | "INACTIVE" | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   // ----------------------------------------
   // Selection
   // ----------------------------------------
@@ -410,6 +416,365 @@ export default function StaffPage() {
   };
 
   // ========================================
+  // 9A. Export Excel
+  // ========================================
+
+  const exportExcel = () => {
+    if (staffList.length === 0) {
+      toast.error("There are no staff records on this page to export.");
+      return;
+    }
+
+    const rows = staffList.map((staff, index) => ({
+      "S.No.": (pagination.currentPage - 1) * pagination.limit + index + 1,
+      "Employee ID": staff.employeeId,
+      "Staff Name": staff.displayName,
+      Department: getDepartmentName(staff, departments),
+      Designation: getDesignationName(staff, designations),
+      "Account Type": formatLabel(staff.accountType),
+      "Employment Type": formatLabel(staff.employmentType),
+      "Employment Status": formatLabel(staff.employmentStatus),
+      Status: formatLabel(staff.status),
+      Email: staff.email || "-",
+      Mobile: staff.mobileNumber || "-",
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
+
+    worksheet["!cols"] = [
+      { wch: 10 },
+      { wch: 18 },
+      { wch: 25 },
+      { wch: 22 },
+      { wch: 20 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 20 },
+      { wch: 15 },
+      { wch: 30 },
+      { wch: 18 },
+    ];
+
+    XLSX.writeFile(workbook, "staff-report.xlsx");
+    toast.success("Staff Excel file exported successfully.");
+  };
+
+  // ========================================
+  // 9B. Export PDF
+  // ========================================
+
+  const exportPDF = () => {
+    if (staffList.length === 0) {
+      toast.error("No staff records available to download.");
+      return;
+    }
+
+    try {
+      downloadTablePDF<Staff>({
+        title: "Staff Management Report",
+        fileName: "staff-report",
+        orientation: "landscape",
+        columns: [
+          {
+            header: "Sr. No.",
+            value: (staff) => {
+              const index = staffList.findIndex((item) => item._id === staff._id);
+              return (pagination.currentPage - 1) * pagination.limit + index + 1;
+            },
+          },
+          {
+            header: "Employee ID",
+            value: (staff) => staff.employeeId,
+          },
+          {
+            header: "Staff Name",
+            value: (staff) => staff.displayName,
+          },
+          {
+            header: "Department",
+            value: (staff) => getDepartmentName(staff, departments),
+          },
+          {
+            header: "Designation",
+            value: (staff) => getDesignationName(staff, designations),
+          },
+          {
+            header: "Account Type",
+            value: (staff) => formatLabel(staff.accountType),
+          },
+          {
+            header: "Employment",
+            value: (staff) => formatLabel(staff.employmentType),
+          },
+          {
+            header: "Status",
+            value: (staff) => formatLabel(staff.status),
+          },
+          {
+            header: "Email",
+            value: (staff) => staff.email || "-",
+          },
+          {
+            header: "Mobile",
+            value: (staff) => staff.mobileNumber || "-",
+          },
+        ],
+        rows: staffList,
+      });
+
+      toast.success("Staff PDF downloaded successfully.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to generate PDF.");
+    }
+  };
+
+  // ========================================
+  // 9C. Print Report
+  // ========================================
+
+  const printReport = () => {
+    window.print();
+  };
+
+  // ========================================
+  // Export Data - All Matching Records
+  // ========================================
+
+  const getAllFilteredStaff = async (): Promise<Staff[]> => {
+    const firstResult = await getStaff({
+      ...queryParams,
+      page: 1,
+    });
+    const handleExportExcel = async () => {
+      try {
+        const records = await getAllFilteredStaff();
+
+        if (records.length === 0) {
+          toast.error("No staff records available to export.");
+          return;
+        }
+
+        const exportData = records.map((staff, index) => ({
+          "S.No": index + 1,
+          "Employee ID": staff.employeeId,
+          "Staff Name": staff.displayName,
+          "First Name": staff.firstName,
+          "Middle Name": staff.middleName || "-",
+          "Last Name": staff.lastName,
+          Department: getDepartmentName(staff, departments),
+          Designation: getDesignationName(staff, designations),
+          "Account Type": formatLabel(staff.accountType),
+          "Employment Type": formatLabel(staff.employmentType),
+          "Employment Status": formatLabel(staff.employmentStatus),
+          Status: formatLabel(staff.status),
+          Email: staff.email || "-",
+          Mobile: staff.mobileNumber || "-",
+          "Joining Date": staff.joiningDate
+            ? new Date(staff.joiningDate).toLocaleDateString("en-IN")
+            : "-",
+        }));
+
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
+
+        XLSX.writeFile(workbook, "Staff_Report.xlsx");
+
+        toast.success("Staff Excel report downloaded.");
+      } catch (error) {
+        console.error("Staff Excel export failed:", error);
+        toast.error("Unable to export staff records.");
+      }
+    };
+    const handleDownloadPdf = async () => {
+      try {
+        const records = await getAllFilteredStaff();
+
+        downloadTablePDF({
+          title: "Hospital Staff Report",
+          fileName: "Staff_Report",
+          orientation: "landscape",
+          columns: [
+            {
+              header: "Employee ID",
+              value: (staff) => staff.employeeId,
+            },
+            {
+              header: "Staff Name",
+              value: (staff) => staff.displayName,
+            },
+            {
+              header: "Department",
+              value: (staff) => getDepartmentName(staff, departments),
+            },
+            {
+              header: "Designation",
+              value: (staff) => getDesignationName(staff, designations),
+            },
+            {
+              header: "Account Type",
+              value: (staff) => formatLabel(staff.accountType),
+            },
+            {
+              header: "Employment",
+              value: (staff) => formatLabel(staff.employmentType),
+            },
+            {
+              header: "Status",
+              value: (staff) => formatLabel(staff.status),
+            },
+            {
+              header: "Email",
+              value: (staff) => staff.email || "-",
+            },
+            {
+              header: "Mobile",
+              value: (staff) => staff.mobileNumber || "-",
+            },
+          ],
+          rows: records,
+        });
+
+        toast.success("Staff PDF report downloaded.");
+      } catch (error) {
+        console.error("Staff PDF export failed:", error);
+        toast.error(error instanceof Error ? error.message : "Unable to export staff PDF.");
+      }
+    };
+    const handlePrintReport = async () => {
+      try {
+        const records = await getAllFilteredStaff();
+
+        if (records.length === 0) {
+          toast.error("No staff records available to print.");
+          return;
+        }
+
+        const printWindow = window.open("", "_blank");
+
+        if (!printWindow) {
+          toast.error("Please allow pop-ups to print the staff report.");
+          return;
+        }
+
+        const escapeHtml = (value: unknown) =>
+          String(value ?? "-").replace(/[&<>"']/g, (character) => {
+            const entities: Record<string, string> = {
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            };
+
+            return entities[character];
+          });
+
+        const rows = records
+          .map(
+            (staff, index) => `
+          <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHtml(staff.employeeId)}</td>
+            <td>${escapeHtml(staff.displayName)}</td>
+            <td>${escapeHtml(getDepartmentName(staff, departments))}</td>
+            <td>${escapeHtml(getDesignationName(staff, designations))}</td>
+            <td>${escapeHtml(formatLabel(staff.accountType))}</td>
+            <td>${escapeHtml(formatLabel(staff.status))}</td>
+            <td>${escapeHtml(staff.email || "-")}</td>
+            <td>${escapeHtml(staff.mobileNumber || "-")}</td>
+          </tr>
+        `,
+          )
+          .join("");
+
+        printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Hospital Staff Report</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              padding: 24px;
+              color: #222;
+            }
+            h2 { margin-bottom: 6px; }
+            p { color: #666; font-size: 12px; }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-top: 20px;
+              font-size: 11px;
+            }
+            th, td {
+              border: 1px solid #ccc;
+              padding: 8px;
+              text-align: left;
+            }
+            th {
+              background: #eaf0f6;
+            }
+            tr { page-break-inside: avoid; }
+            @media print {
+              body { padding: 0; }
+            }
+          </style>
+        </head>
+        <body>
+          <h2>Hospital Staff Report</h2>
+          <p>Generated: ${escapeHtml(new Date().toLocaleString("en-IN"))}</p>
+          <p>Total Records: ${records.length}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>S.No</th>
+                <th>Employee ID</th>
+                <th>Staff Name</th>
+                <th>Department</th>
+                <th>Designation</th>
+                <th>Account Type</th>
+                <th>Status</th>
+                <th>Email</th>
+                <th>Mobile</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+          <script>
+            window.onload = () => {
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+
+        printWindow.document.close();
+      } catch (error) {
+        console.error("Staff print failed:", error);
+        toast.error("Unable to prepare staff report for printing.");
+      }
+    };
+    const allRecords = [...firstResult.staff];
+    const totalPages = firstResult.pagination.totalPages;
+
+    for (let currentPage = 2; currentPage <= totalPages; currentPage++) {
+      const result = await getStaff({
+        ...queryParams,
+        page: currentPage,
+      });
+
+      allRecords.push(...result.staff);
+    }
+
+    return allRecords;
+  };
+  // ========================================
   // 10. Account Tabs
   // ========================================
 
@@ -535,38 +900,91 @@ export default function StaffPage() {
       setSaving(false);
     }
   };
-
-  // ========================================
   // 17. Delete Staff
-  // ========================================
-
   const handleDeleteClick = (staff: Staff) => {
     setSelectedStaff(staff);
+    setDeleteTargetIds([staff._id]);
+    setDeleteOpen(true);
+  };
+
+  const handleBulkDeleteClick = () => {
+    if (selectedIds.length === 0) return;
+
+    setSelectedStaff(null);
+    setDeleteTargetIds([...selectedIds]);
     setDeleteOpen(true);
   };
 
   const handleDeleteConfirm = async () => {
-    if (!selectedStaff || deleting) return;
+    if (deleteTargetIds.length === 0 || deleting) return;
 
     setDeleting(true);
 
     try {
-      await deleteStaff(selectedStaff._id);
+      const results = await Promise.allSettled(deleteTargetIds.map((id) => deleteStaff(id)));
 
-      toast.success("Staff deleted successfully.");
+      const succeeded = results.filter((result) => result.status === "fulfilled").length;
+
+      const failed = results.length - succeeded;
+
+      if (succeeded > 0) {
+        toast.success(`${succeeded} staff record(s) deleted successfully.`);
+      }
+
+      if (failed > 0) {
+        toast.error(`${failed} staff record(s) could not be deleted.`);
+      }
 
       setDeleteOpen(false);
       setSelectedStaff(null);
+      setDeleteTargetIds([]);
+      setSelectedIds([]);
 
       await Promise.all([fetchStaff(), fetchKpis()]);
-    } catch (error) {
-      console.error("Failed to delete staff:", error);
-      toast.error(error instanceof Error ? error.message : "Unable to delete staff.");
+    } catch {
+      toast.error("Unable to delete staff records.");
     } finally {
       setDeleting(false);
     }
   };
+  // ========================================
+  // Activate / Deactivate Staff
+  // ========================================
 
+  const handleStatusChangeClick = (staff: Staff) => {
+    if (staff.status === "DISABLED") return;
+
+    setStatusTarget(staff);
+    setNextStatus(staff.status === "ACTIVE" ? "INACTIVE" : "ACTIVE");
+    setStatusDialogOpen(true);
+  };
+
+  const handleStatusConfirm = async () => {
+    if (!statusTarget || !nextStatus || updatingStatus) return;
+
+    setUpdatingStatus(true);
+
+    try {
+      await updateStaff(statusTarget._id, { status: nextStatus });
+
+      toast.success(
+        nextStatus === "ACTIVE"
+          ? "Staff activated successfully."
+          : "Staff deactivated successfully.",
+      );
+
+      setStatusDialogOpen(false);
+      setStatusTarget(null);
+      setNextStatus(null);
+
+      await Promise.all([fetchStaff(), fetchKpis()]);
+    } catch (error) {
+      console.error("Failed to update staff status:", error);
+      toast.error("Unable to update staff status.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
   // ========================================
   // 18. Table Columns
   // ========================================
@@ -575,8 +993,8 @@ export default function StaffPage() {
     {
       key: "selection",
       header: "",
-      headerClassName: "w-12",
-      cellClassName: "w-12",
+      headerClassName: "w-12 print:hidden",
+      cellClassName: "w-12 print:hidden",
       render: (staff) => (
         <DataTableSelection
           checked={selectedIds.includes(staff._id)}
@@ -623,12 +1041,12 @@ export default function StaffPage() {
     {
       key: "department",
       header: "Department",
-      render: (staff) => getDepartmentName(staff),
+      render: (staff) => getDepartmentName(staff, departments),
     },
     {
       key: "designation",
       header: "Designation",
-      render: (staff) => getDesignationName(staff),
+      render: (staff) => getDesignationName(staff, designations),
     },
     {
       key: "accountType",
@@ -651,9 +1069,32 @@ export default function StaffPage() {
       key: "status",
       header: "Status",
       render: (staff) => (
-        <Badge variant={getStatusVariant(staff.status)} className="whitespace-nowrap">
-          {formatLabel(staff.status)}
-        </Badge>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={staff.status === "DISABLED"}
+          onClick={() => handleStatusChangeClick(staff)}
+          className="h-auto p-0 hover:bg-transparent"
+          title={
+            staff.status === "DISABLED"
+              ? "Disabled accounts require a separate workflow"
+              : `Click to ${staff.status === "ACTIVE" ? "deactivate" : "activate"}`
+          }
+        >
+          <Badge
+            variant={getStatusVariant(staff.status)}
+            className={`whitespace-nowrap ${
+              staff.status === "ACTIVE"
+                ? "border border-emerald-500 bg-emerald-50 text-emerald-700"
+                : staff.status === "INACTIVE"
+                  ? "border border-rose-500 bg-rose-50 text-rose-700"
+                  : ""
+            }`}
+          >
+            {formatLabel(staff.status)}
+          </Badge>
+        </Button>
       ),
     },
     {
@@ -680,7 +1121,6 @@ export default function StaffPage() {
               <Pencil className="mr-2 h-4 w-4" />
               Edit Staff
             </DropdownMenuItem>
-
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onClick={() => handleDeleteClick(staff)}
@@ -730,11 +1170,6 @@ export default function StaffPage() {
             </p>
           </div>
         </div>
-
-        <Button onClick={handleAddStaff}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Staff
-        </Button>
       </div>
 
       {/* ================================== */}
@@ -791,249 +1226,271 @@ export default function StaffPage() {
       {/* ================================== */}
       {/* STAFF LIST CONTAINER */}
       {/* ================================== */}
+      <div className="print-area">
+        <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+          {/* LIST HEADER */}
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        {/* LIST HEADER */}
+          <div className="print-hide flex flex-col justify-between gap-4 border-b p-5 lg:flex-row lg:items-center">
+            <div>
+              <h2 className="text-lg font-semibold">Staff List</h2>
 
-        <div className="flex flex-col justify-between gap-4 border-b p-5 lg:flex-row lg:items-center">
-          <div>
-            <h2 className="text-lg font-semibold">Staff List</h2>
-
-            <p className="text-sm text-muted-foreground">
-              Total Records: {pagination.totalRecords}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <RefreshButton onRefresh={handleRefresh} loading={loading || kpiLoading} />
-
-            <Button
-              variant="outline"
-              onClick={() =>
-                toast.info("Staff export will be connected after the listing is finalized.")
-              }
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Export
-            </Button>
-          </div>
-        </div>
-
-        {/* ================================== */}
-        {/* ACCOUNT TYPE TABS */}
-        {/* ================================== */}
-
-        <div className="flex flex-wrap gap-2 border-b p-4">
-          <Button
-            size="sm"
-            variant={accountTab === "ALL" ? "default" : "outline"}
-            onClick={() => handleAccountTabChange("ALL")}
-          >
-            All Staff ({kpis.totalStaff})
-          </Button>
-
-          <Button
-            size="sm"
-            variant={accountTab === "SYSTEM_USER" ? "default" : "outline"}
-            onClick={() => handleAccountTabChange("SYSTEM_USER")}
-          >
-            System Users ({kpis.systemUsers})
-          </Button>
-
-          <Button
-            size="sm"
-            variant={accountTab === "EMPLOYEE_ONLY" ? "default" : "outline"}
-            onClick={() => handleAccountTabChange("EMPLOYEE_ONLY")}
-          >
-            Employee Only ({kpis.employeeOnly})
-          </Button>
-        </div>
-
-        {/* ================================== */}
-        {/* SEARCH AND FILTER TOOLBAR */}
-        {/* ================================== */}
-
-        <div className="space-y-3 border-b p-4">
-          <div className="flex flex-col gap-3 xl:flex-row">
-            <SearchInput
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setPage(1);
-              }}
-              placeholder="Search by name, Employee ID, email, mobile..."
-              containerClassName="w-full xl:flex-1"
-            />
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:w-auto">
-              {/* Department */}
-
-              <Select
-                value={departmentFilter}
-                onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
-              >
-                <SelectTrigger className="w-full sm:w-[170px]">
-                  <SelectValue placeholder="Department" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="ALL">All Departments</SelectItem>
-
-                  {departments
-                    .filter((department) => department.status === "ACTIVE")
-                    .map((department) => (
-                      <SelectItem key={department._id} value={department._id}>
-                        {department.departmentName}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-
-              {/* Designation */}
-
-              <Select
-                value={designationFilter}
-                onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
-              >
-                <SelectTrigger className="w-full sm:w-[170px]">
-                  <SelectValue placeholder="Designation" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="ALL">All Designations</SelectItem>
-
-                  {designations
-                    .filter((designation) => designation.status === "ACTIVE")
-                    .map((designation) => (
-                      <SelectItem key={designation._id} value={designation._id}>
-                        {designation.roleName}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-
-              {/* Status */}
-
-              <Select
-                value={statusFilter}
-                onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
-              >
-                <SelectTrigger className="w-full sm:w-[150px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="ALL">All Status</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
-                  <SelectItem value="DISABLED">Disabled</SelectItem>
-                </SelectContent>
-              </Select>
+              <p className="text-sm text-muted-foreground">
+                Total Records: {pagination.totalRecords}
+              </p>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowMoreFilters((previous) => !previous)}
-            >
-              <Filter className="mr-2 h-4 w-4" />
-              More Filters
-            </Button>
-          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedIds.length > 0 && (
+                <Button variant="destructive" onClick={handleBulkDeleteClick} disabled={deleting}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Selected ({selectedIds.length})
+                </Button>
+              )}
 
-          {/* MORE FILTERS */}
-
-          {showMoreFilters && (
-            <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center">
-              <Select
-                value={employmentFilter}
-                onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
+              <RefreshButton onRefresh={handleRefresh} loading={loading || kpiLoading} />
+              <Button type="button" variant="outline" size="sm" onClick={exportExcel}>
+                <Download className="mr-2 h-4 w-4" />
+                Export Excel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={exportPDF}
+                disabled={loading || staffList.length === 0}
               >
-                <SelectTrigger className="w-full sm:w-[200px]">
-                  <SelectValue placeholder="Employment Type" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="ALL">All Employment Types</SelectItem>
-                  <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                  <SelectItem value="PART_TIME">Part Time</SelectItem>
-                  <SelectItem value="CONTRACT">Contract</SelectItem>
-                  <SelectItem value="VISITING">Visiting</SelectItem>
-                  <SelectItem value="TRAINEE">Trainee</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-                Clear All Filters
+                <FileDown className="mr-2 h-4 w-4" />
+                Download PDF
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={printReport}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print Report
+              </Button>
+              <Button type="button" size="sm" onClick={handleAddStaff}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Staff
               </Button>
             </div>
-          )}
-        </div>
+          </div>
 
-        {/* ================================== */}
-        {/* SELECT ALL */}
-        {/* ================================== */}
+          {/* ================================== */}
+          {/* ACCOUNT TYPE TABS */}
+          {/* ================================== */}
 
-        <div className="flex items-center gap-3 border-b px-5 py-3">
-          <Checkbox
-            checked={allPageSelected}
-            onCheckedChange={(checked) => handleSelectAll(checked === true)}
-            aria-label="Select all staff on this page"
-          />
+          <div className="print-hide flex flex-wrap gap-2 border-b p-4">
+            <Button
+              size="sm"
+              variant={accountTab === "ALL" ? "default" : "outline"}
+              onClick={() => handleAccountTabChange("ALL")}
+            >
+              All Staff ({kpis.totalStaff})
+            </Button>
 
-          <span className="text-sm text-muted-foreground">Select all on this page</span>
+            <Button
+              size="sm"
+              variant={accountTab === "SYSTEM_USER" ? "default" : "outline"}
+              onClick={() => handleAccountTabChange("SYSTEM_USER")}
+            >
+              System Users ({kpis.systemUsers})
+            </Button>
 
-          {selectedIds.length > 0 && (
-            <span className="text-sm font-medium text-primary">{selectedIds.length} selected</span>
-          )}
-        </div>
+            <Button
+              size="sm"
+              variant={accountTab === "EMPLOYEE_ONLY" ? "default" : "outline"}
+              onClick={() => handleAccountTabChange("EMPLOYEE_ONLY")}
+            >
+              Employee Only ({kpis.employeeOnly})
+            </Button>
+          </div>
 
-        {/* ================================== */}
-        {/* STAFF TABLE */}
-        {/* ================================== */}
+          {/* ================================== */}
+          {/* SEARCH AND FILTER TOOLBAR */}
+          {/* ================================== */}
 
-        <div className="w-full overflow-x-auto">
-          <DataTable
-            columns={columns}
-            data={staffList}
-            getRowKey={(staff) => staff._id}
-            loading={loading}
-            emptyMessage="No staff records found."
-          />
-        </div>
+          <div className="print-hide space-y-3 border-b p-4">
+            <div className="flex flex-col gap-3 xl:flex-row">
+              <SearchInput
+                value={search}
+                onChange={(value) => {
+                  setSearch(value);
+                  setPage(1);
+                }}
+                placeholder="Search by name, Employee ID, email, mobile..."
+                containerClassName="w-full xl:flex-1"
+              />
 
-        {/* ================================== */}
-        {/* TABLE FOOTER / PAGINATION */}
-        {/* ================================== */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:w-auto">
+                {/* Department */}
 
-        <div className="flex flex-col justify-between gap-4 border-t p-4 sm:flex-row sm:items-center">
-          <p className="text-sm text-muted-foreground">
-            Showing{" "}
-            {pagination.totalRecords === 0
-              ? 0
-              : (pagination.currentPage - 1) * pagination.limit + 1}{" "}
-            to {Math.min(pagination.currentPage * pagination.limit, pagination.totalRecords)} of{" "}
-            {pagination.totalRecords} records
-          </p>
+                <Select
+                  value={departmentFilter}
+                  onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
+                >
+                  <SelectTrigger className="w-full sm:w-[170px]">
+                    <SelectValue placeholder="Department" />
+                  </SelectTrigger>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
-            <DataTablePageSize
-              value={limit}
-              onChange={(value) => {
-                setLimit(value);
-                setPage(1);
-              }}
+                  <SelectContent>
+                    <SelectItem value="ALL">All Departments</SelectItem>
+
+                    {departments
+                      .filter((department) => department.status === "ACTIVE")
+                      .map((department) => (
+                        <SelectItem key={department._id} value={department._id}>
+                          {department.departmentName}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+
+                {/* Designation */}
+
+                <Select
+                  value={designationFilter}
+                  onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
+                >
+                  <SelectTrigger className="w-full sm:w-[170px]">
+                    <SelectValue placeholder="Designation" />
+                  </SelectTrigger>
+
+                  <SelectContent>
+                    <SelectItem value="ALL">All Designations</SelectItem>
+
+                    {designations
+                      .filter((designation) => designation.status === "ACTIVE")
+                      .map((designation) => (
+                        <SelectItem key={designation._id} value={designation._id}>
+                          {designation.roleName}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+
+                {/* Status */}
+
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
+                >
+                  <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+
+                  <SelectContent>
+                    <SelectItem value="ALL">All Status</SelectItem>
+                    <SelectItem value="ACTIVE">Active</SelectItem>
+                    <SelectItem value="INACTIVE">Inactive</SelectItem>
+                    <SelectItem value="DISABLED">Disabled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowMoreFilters((previous) => !previous)}
+              >
+                <Filter className="mr-2 h-4 w-4" />
+                More Filters
+              </Button>
+            </div>
+
+            {/* MORE FILTERS */}
+
+            {showMoreFilters && (
+              <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center">
+                <Select
+                  value={employmentFilter}
+                  onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
+                >
+                  <SelectTrigger className="w-full sm:w-[200px]">
+                    <SelectValue placeholder="Employment Type" />
+                  </SelectTrigger>
+
+                  <SelectContent>
+                    <SelectItem value="ALL">All Employment Types</SelectItem>
+                    <SelectItem value="FULL_TIME">Full Time</SelectItem>
+                    <SelectItem value="PART_TIME">Part Time</SelectItem>
+                    <SelectItem value="CONTRACT">Contract</SelectItem>
+                    <SelectItem value="VISITING">Visiting</SelectItem>
+                    <SelectItem value="TRAINEE">Trainee</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+                  Clear All Filters
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* ================================== */}
+          {/* SELECT ALL */}
+          {/* ================================== */}
+
+          <div className="print-hide flex items-center gap-3 border-b px-5 py-3">
+            <Checkbox
+              checked={allPageSelected}
+              onCheckedChange={(checked) => handleSelectAll(checked === true)}
+              aria-label="Select all staff on this page"
             />
 
-            <DataTablePagination
-              currentPage={pagination.currentPage}
-              totalPages={Math.max(1, pagination.totalPages)}
-              onPageChange={setPage}
+            <span className="text-sm text-muted-foreground">Select all on this page</span>
+
+            {selectedIds.length > 0 && (
+              <span className="text-sm font-medium text-primary">
+                {selectedIds.length} selected
+              </span>
+            )}
+          </div>
+
+          {/* ================================== */}
+          {/* STAFF TABLE */}
+          {/* ================================== */}
+
+          <div className="w-full overflow-x-auto">
+            <DataTable
+              columns={columns}
+              data={staffList}
+              getRowKey={(staff) => staff._id}
+              loading={loading}
+              emptyMessage="No staff records found."
             />
+          </div>
+
+          {/* ================================== */}
+          {/* TABLE FOOTER / PAGINATION */}
+          {/* ================================== */}
+
+          <div className="flex flex-col gap-4 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            {/* LEFT: Rows per page */}
+
+            <div className="flex items-center">
+              <DataTablePageSize
+                value={limit}
+                onChange={(value) => {
+                  setLimit(value);
+                  setPage(1);
+                  setSelectedIds([]);
+                }}
+              />
+            </div>
+
+            {/* RIGHT: Pagination */}
+
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <DataTablePagination
+                currentPage={pagination.currentPage}
+                totalPages={Math.max(1, pagination.totalPages)}
+                onPageChange={(newPage) => {
+                  setPage(newPage);
+                  setSelectedIds([]);
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
-
       {/* ================================== */}
       {/* ADD / EDIT STAFF DIALOG */}
       {/* ================================== */}
@@ -1091,20 +1548,46 @@ export default function StaffPage() {
           />
         )}
       </FormDialog>
-
-      {/* ================================== */}
       {/* DELETE CONFIRMATION */}
-      {/* ================================== */}
 
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        title="Delete Staff"
-        description={`Are you sure you want to delete ${selectedStaff?.displayName ?? "this staff member"}? This action will soft-delete the staff record.`}
-        confirmText="Delete Staff"
+        title={deleteTargetIds.length > 1 ? "Delete Selected Staff" : "Delete Staff"}
+        description={
+          deleteTargetIds.length > 1
+            ? `Are you sure you want to delete ${deleteTargetIds.length} selected staff records? This action will soft-delete these records.`
+            : `Are you sure you want to delete ${selectedStaff?.displayName ?? "this staff member"}? This action will soft-delete the staff record.`
+        }
+        confirmText={
+          deleteTargetIds.length > 1 ? `Delete ${deleteTargetIds.length} Staff` : "Delete Staff"
+        }
         destructive
         loading={deleting}
         onConfirm={handleDeleteConfirm}
+      />
+      {/* STATUS CONFIRMATION */}
+
+      <ConfirmDialog
+        open={statusDialogOpen}
+        onOpenChange={(open) => {
+          setStatusDialogOpen(open);
+
+          if (!open) {
+            setStatusTarget(null);
+            setNextStatus(null);
+          }
+        }}
+        title={nextStatus === "ACTIVE" ? "Activate Staff" : "Deactivate Staff"}
+        description={
+          nextStatus === "ACTIVE"
+            ? `Are you sure you want to activate ${statusTarget?.displayName ?? "this staff member"}?`
+            : `Are you sure you want to deactivate ${statusTarget?.displayName ?? "this staff member"}?`
+        }
+        confirmText={nextStatus === "ACTIVE" ? "Activate" : "Deactivate"}
+        destructive={nextStatus === "INACTIVE"}
+        loading={updatingStatus}
+        onConfirm={handleStatusConfirm}
       />
     </PageContainer>
   );

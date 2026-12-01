@@ -216,7 +216,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   const [pincode, setPincode] = useState("");
 
   const [errors, setErrors] = useState<FormErrors>({});
-
+  const [formReady, setFormReady] = useState(!staff);
   // ==========================================
   // 5. Initial Form Values
   // ==========================================
@@ -263,7 +263,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
     designationId,
 
     joiningDate,
-    employmentType,
+    employmentType: employmentType || "FULL_TIME",
     employmentStatus,
 
     gender,
@@ -356,6 +356,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // ==========================================
 
   useEffect(() => {
+    setFormReady(false);
     setAccountType(staff?.accountType ?? "SYSTEM_USER");
 
     setFirstName(staff?.firstName ?? "");
@@ -390,6 +391,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
 
     setPassword("");
     setErrors({});
+    setFormReady(true);
   }, [staff]);
 
   // ==========================================
@@ -866,32 +868,37 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
             <div className="space-y-2">
               <label className="text-sm font-medium">Account Status</label>
 
-              <Select
-                value={status}
-                onValueChange={(value) => setStatus(value as StaffStatus)}
-                disabled={saving}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select account status" />
-                </SelectTrigger>
+              <div className="flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || status === "DISABLED"}
+                  onClick={() => {
+                    setStatus(status === "ACTIVE" ? "INACTIVE" : "ACTIVE");
+                  }}
+                  className={
+                    status === "ACTIVE"
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      : status === "INACTIVE"
+                        ? "border-rose-500 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        : ""
+                  }
+                >
+                  {status === "ACTIVE"
+                    ? "● Active — Click to Deactivate"
+                    : status === "INACTIVE"
+                      ? "● Inactive — Click to Activate"
+                      : "● Disabled"}
+                </Button>
+              </div>
 
-                <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
-
-                  {status === "DISABLED" && (
-                    <SelectItem value="DISABLED" disabled>
-                      Disabled
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-
-              {staff?.status === "DISABLED" && (
-                <p className="text-xs text-muted-foreground">
-                  This account is disabled. Select Active to request reactivation.
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">
+                {status === "ACTIVE"
+                  ? "This staff member currently has an active account."
+                  : status === "INACTIVE"
+                    ? "This staff member is inactive. Click the button to activate."
+                    : "Disabled accounts require a separate administrative workflow."}
+              </p>
             </div>
           )}
         </div>
@@ -1136,7 +1143,10 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
           Cancel
         </Button>
 
-        <Button type="submit" disabled={saving || !isDirty || loadingMasters}>
+        <Button
+          type="submit"
+          disabled={saving || !formReady || (isEditMode && !isDirty) || loadingMasters}
+        >
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
 
           {isEditMode ? "Update Staff" : "Create Staff"}
