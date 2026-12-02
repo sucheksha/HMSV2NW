@@ -12,9 +12,9 @@ import {
   FileDown,
   Trash2,
   MoreHorizontal,
-  RefreshCw,
   Filter,
   Download,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -206,12 +206,12 @@ export default function StaffPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [accountTab, setAccountTab] = useState<AccountTab>("ALL");
-
+const [filterOpen, setFilterOpen] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [designationFilter, setDesignationFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [employmentFilter, setEmploymentFilter] = useState("ALL");
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [genderFilter, setGenderFilter] = useState("ALL");
 
   // ----------------------------------------
   // Pagination
@@ -288,7 +288,9 @@ export default function StaffPage() {
     if (employmentFilter !== "ALL") {
       params.employmentType = employmentFilter as StaffListQuery["employmentType"];
     }
-
+if (genderFilter !== "ALL") {
+  params.gender = genderFilter as StaffListQuery["gender"];
+}
     return params;
   }, [
     page,
@@ -299,6 +301,7 @@ export default function StaffPage() {
     designationFilter,
     statusFilter,
     employmentFilter,
+    genderFilter,
   ]);
 
   // ========================================
