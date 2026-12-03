@@ -15,7 +15,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-import type { Staff } from "./staff.types";
+import type { Staff, StaffLocationValue } from "./staff.types";
+import type { Department } from "@/modules/master/department/department.types";
+import type { Role } from "@/modules/master/roles/role.types";
 
 // ==========================================
 // 1. Props
@@ -23,6 +25,8 @@ import type { Staff } from "./staff.types";
 
 type StaffDetailsProps = {
   staff: Staff;
+  departments: Department[];
+  designations: Role[];
   onEdit?: () => void;
   onClose?: () => void;
 };
@@ -70,26 +74,38 @@ const formatLabel = (value?: string | null): string => {
     .join(" ");
 };
 
-const getDepartmentName = (staff: Staff): string => {
+const getDepartmentName = (staff: Staff, departments: Department[]): string => {
   const department = staff.departmentId;
 
   if (!department) return "-";
 
-  if (typeof department === "string") return department;
+  if (typeof department !== "string") {
+    return department.departmentName || "-";
+  }
 
-  return department.departmentName;
+  return departments.find((item) => item._id === department)?.departmentName || "-";
 };
 
-const getDesignationName = (staff: Staff): string => {
+const getDesignationName = (staff: Staff, designations: Role[]): string => {
   const designation = staff.designationId;
 
   if (!designation) return "-";
 
-  if (typeof designation === "string") return designation;
+  if (typeof designation !== "string") {
+    return designation.roleName || "-";
+  }
 
-  return designation.roleName;
+  return designations.find((item) => item._id === designation)?.roleName || "-";
 };
+const getLocationName = (value?: StaffLocationValue): string => {
+  if (!value) return "-";
 
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return value.name || "-";
+};
 const getInitials = (name: string): string => {
   return name
     .trim()
@@ -106,13 +122,10 @@ const getStatusVariant = (
   switch (status) {
     case "ACTIVE":
       return "default";
-
     case "INACTIVE":
       return "secondary";
-
     case "DISABLED":
       return "destructive";
-
     default:
       return "outline";
   }
@@ -133,10 +146,10 @@ function DetailItem({ label, value, icon }: DetailItemProps) {
     <div className="min-w-0 space-y-1.5">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
 
-      <div className="flex items-center gap-2 text-sm font-medium break-words">
-        {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      <div className="flex min-w-0 items-start gap-2 text-sm font-medium">
+        {icon && <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>}
 
-        <span>{value?.trim() || "-"}</span>
+        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{value?.trim() || "-"}</span>
       </div>
     </div>
   );
@@ -172,13 +185,45 @@ function DetailSection({ title, icon, children }: DetailSectionProps) {
 // 5. Staff Details Component
 // ==========================================
 
-export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
+export function StaffDetails({
+  staff,
+  departments,
+  designations,
+  onEdit,
+  onClose,
+}: StaffDetailsProps) {
   const fullName =
     staff.displayName ||
     [staff.firstName, staff.middleName, staff.lastName].filter(Boolean).join(" ");
 
   const address = staff.address;
 
+  const departmentName = getDepartmentName(staff, departments);
+  const designationName = getDesignationName(staff, designations);
+  const getReferenceName = (
+    value:
+      | string
+      | {
+          _id: string;
+          displayName?: string;
+          firstName?: string;
+          lastName?: string;
+          employeeId?: string;
+        }
+      | null
+      | undefined,
+  ): string => {
+    if (!value) return "-";
+
+    if (typeof value === "string") return value;
+
+    return (
+      value.displayName ||
+      [value.firstName, value.lastName].filter(Boolean).join(" ") ||
+      value.employeeId ||
+      "-"
+    );
+  };
   return (
     <div className="w-full space-y-5">
       {/* ================================== */}
@@ -187,16 +232,12 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
 
       <div className="flex flex-col gap-4 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
-          {/* Profile Initials */}
-
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">
             {getInitials(fullName || "Staff")}
           </div>
 
-          {/* Staff Identity */}
-
           <div className="min-w-0 space-y-1">
-            <h2 className="truncate text-lg font-semibold">{fullName}</h2>
+            <h2 className="break-words text-lg font-semibold">{fullName || "Staff"}</h2>
 
             <p className="text-sm text-muted-foreground">{staff.employeeId}</p>
 
@@ -210,16 +251,14 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
           </div>
         </div>
 
-        {/* Header Actions */}
-
-        <div className="flex shrink-0 items-center gap-2">
-          {onEdit && (
+        {onEdit && (
+          <div className="flex shrink-0 items-center">
             <Button type="button" size="sm" onClick={onEdit}>
               <Pencil className="mr-2 h-4 w-4" />
               Edit Staff
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ================================== */}
@@ -239,9 +278,9 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
 
         <DetailItem label="Account Type" value={formatLabel(staff.accountType)} />
 
-        <DetailItem label="Department" value={getDepartmentName(staff)} />
+        <DetailItem label="Department" value={departmentName} />
 
-        <DetailItem label="Designation" value={getDesignationName(staff)} />
+        <DetailItem label="Designation" value={designationName} />
       </DetailSection>
 
       {/* ================================== */}
@@ -262,7 +301,7 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
 
         <DetailItem label="Employment Status" value={formatLabel(staff.employmentStatus)} />
 
-        <DetailItem label="Reporting To" value={staff.reportingTo} />
+        <DetailItem label="Reporting To" value={getReferenceName(staff.reportingTo as any)} />
 
         <DetailItem label="Account Status" value={formatLabel(staff.status)} />
       </DetailSection>
@@ -302,13 +341,13 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
 
         <DetailItem label="Address Line 2" value={address?.line2} />
 
+        <DetailItem label="State" value={getLocationName(address?.stateId)} />
+
+        <DetailItem label="District" value={getLocationName(address?.districtId)} />
+
+        <DetailItem label="Taluka" value={getLocationName(address?.talukaId)} />
+
         <DetailItem label="Pincode" value={address?.pincode} />
-
-        <DetailItem label="State ID" value={address?.stateId} />
-
-        <DetailItem label="District ID" value={address?.districtId} />
-
-        <DetailItem label="Taluka ID" value={address?.talukaId} />
       </DetailSection>
 
       {/* ================================== */}
@@ -351,9 +390,9 @@ export function StaffDetails({ staff, onEdit, onClose }: StaffDetailsProps) {
           icon={<Clock className="h-4 w-4" />}
         />
 
-        <DetailItem label="Created By" value={staff.createdBy} />
+        <DetailItem label="Created By" value={getReferenceName(staff.createdBy as any)} />
 
-        <DetailItem label="Updated By" value={staff.updatedBy} />
+        <DetailItem label="Updated By" value={getReferenceName(staff.updatedBy as any)} />
 
         {staff.disabledAt && (
           <DetailItem label="Disabled Date" value={formatDateTime(staff.disabledAt)} />

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-
+import { useEffect, useRef, useState } from "react";
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
+import { FormActions } from "@/components/common/forms/FormActions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFormDirty } from "@/hooks/useFormDirty";
@@ -11,6 +11,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+import {
+  hasValidationErrors,
+  scrollToFirstInvalidField,
+} from "@/components/common/forms/form.utils";
 
 import { getDepartments } from "@/modules/master/department/department.service";
 import { getRoles } from "@/modules/master/roles/role.service";
@@ -217,6 +222,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [formReady, setFormReady] = useState(!staff);
+  const formRef = useRef<HTMLFormElement>(null);
   // ==========================================
   // 5. Initial Form Values
   // ==========================================
@@ -284,6 +290,15 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // No hook required here.
   // Compare initial and current values directly.
   const isDirty = useFormDirty(initialFormData, currentFormData);
+
+  const requiredFieldsComplete =
+    firstName.trim().length >= 2 &&
+    lastName.trim().length > 0 &&
+    displayName.trim().length >= 2 &&
+    (accountType !== "SYSTEM_USER" ||
+      ((email.trim().length > 0 || mobileNumber.trim().length > 0) &&
+        Boolean(systemRole) &&
+        (isEditMode || password.length >= 8)));
 
   // ==========================================
   // 6. Load Department and Role Masters
@@ -395,6 +410,15 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   }, [staff]);
 
   // ==========================================
+  // Scroll to First Invalid Field
+  // ==========================================
+useEffect(() => {
+  if (!hasValidationErrors(errors)) return;
+
+  return scrollToFirstInvalidField(formRef.current);
+}, [errors]);
+
+  // ==========================================
   // 8. Form Validation
   // ==========================================
 
@@ -502,7 +526,7 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (saving || !isDirty || !validateForm()) {
+    if (saving || (isEditMode && !isDirty) || !validateForm()) {
       return;
     }
 
@@ -603,555 +627,555 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // ==========================================
 
   const renderError = (message?: string) =>
-    message ? <p className="text-sm text-destructive">{message}</p> : null;
+    message ? (
+      <p className="text-sm text-destructive" role="alert">
+        {message}
+      </p>
+    ) : null;
 
   // ==========================================
   // 11. Form UI
   // ==========================================
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      {/* ACCOUNT INFORMATION */}
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden"
+      noValidate
+    >
+      <div className="min-h-0 min-w-0 max-w-full flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-5">
+        {/* ACCOUNT INFORMATION */}
 
-      <section className="space-y-4">
-        <SectionHeading>Account Information</SectionHeading>
-
-        {isEditMode && staff && (
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Employee ID</label>
-
-            <Input value={staff.employeeId} disabled />
-
-            <p className="text-xs text-muted-foreground">
-              Employee ID is generated automatically and cannot be edited.
-            </p>
-          </div>
-        )}
-
-        <div className="space-y-2">
-          <label className="text-sm font-medium">
-            Account Type <span className="text-destructive">*</span>
-          </label>
-
-          <Select
-            value={accountType}
-            onValueChange={(value) => setAccountType(value as StaffAccountType)}
-            disabled={saving || isEditMode}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select account type" />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="SYSTEM_USER">System User</SelectItem>
-              <SelectItem value="EMPLOYEE_ONLY">Employee Only</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <p className="text-xs text-muted-foreground">
-            System Users can log in to HMS. Employee Only records do not have login access.
-          </p>
-        </div>
-      </section>
-
-      {/* BASIC INFORMATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Basic Information</SectionHeading>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              First Name <span className="text-destructive">*</span>
-            </label>
-
-            <Input
-              value={firstName}
-              onChange={(event) => setFirstName(event.target.value)}
-              placeholder="Enter first name"
-              maxLength={100}
-              disabled={saving}
-              aria-invalid={Boolean(errors.firstName)}
-            />
-
-            {renderError(errors.firstName)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Middle Name</label>
-
-            <Input
-              value={middleName}
-              onChange={(event) => setMiddleName(event.target.value)}
-              placeholder="Enter middle name"
-              maxLength={100}
-              disabled={saving}
-              aria-invalid={Boolean(errors.middleName)}
-            />
-
-            {renderError(errors.middleName)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              Last Name <span className="text-destructive">*</span>
-            </label>
-
-            <Input
-              value={lastName}
-              onChange={(event) => setLastName(event.target.value)}
-              placeholder="Enter last name"
-              maxLength={100}
-              disabled={saving}
-              aria-invalid={Boolean(errors.lastName)}
-            />
-
-            {renderError(errors.lastName)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              Display Name <span className="text-destructive">*</span>
-            </label>
-
-            <Input
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              placeholder="Enter display name"
-              maxLength={150}
-              disabled={saving}
-              aria-invalid={Boolean(errors.displayName)}
-            />
-
-            {renderError(errors.displayName)}
-          </div>
-        </div>
-      </section>
-
-      {/* DEPARTMENT AND DESIGNATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Department & Designation</SectionHeading>
-
-        {masterError && <p className="text-sm text-destructive">{masterError}</p>}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Department</label>
-
-            <Select
-              value={departmentId || "none"}
-              onValueChange={(value) => setDepartmentId(value === "none" ? "" : value)}
-              disabled={saving || loadingMasters}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select department" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="none">No Department</SelectItem>
-
-                {departments.map((department) => (
-                  <SelectItem
-                    key={department._id}
-                    value={department._id}
-                    disabled={department.status !== "ACTIVE"}
-                  >
-                    {department.departmentName}
-                    {department.status !== "ACTIVE" ? " (Inactive)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Designation</label>
-
-            <Select
-              value={designationId || "none"}
-              onValueChange={(value) => setDesignationId(value === "none" ? "" : value)}
-              disabled={saving || loadingMasters}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select designation" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="none">No Designation</SelectItem>
-
-                {roles.map((role) => (
-                  <SelectItem key={role._id} value={role._id} disabled={role.status !== "ACTIVE"}>
-                    {role.roleName}
-                    {role.status !== "ACTIVE" ? " (Inactive)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {loadingMasters && (
-          <p className="text-xs text-muted-foreground">Loading departments and designations...</p>
-        )}
-      </section>
-
-      {/* EMPLOYMENT INFORMATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Employment Information</SectionHeading>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Joining Date</label>
-
-            <Input
-              type="date"
-              value={joiningDate}
-              max={today()}
-              onChange={(event) => setJoiningDate(event.target.value)}
-              disabled={saving}
-            />
-
-            {renderError(errors.joiningDate)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Employment Type</label>
-
-            <Select
-              value={employmentType || "none"}
-              onValueChange={(value) =>
-                setEmploymentType(value === "none" ? "" : (value as EmploymentType))
-              }
-              disabled={saving}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select employment type" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="none">Not specified</SelectItem>
-
-                {EMPLOYMENT_TYPES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Employment Status</label>
-
-            <Select
-              value={employmentStatus}
-              onValueChange={(value) => setEmploymentStatus(value as EmploymentStatus)}
-              disabled={saving}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select employment status" />
-              </SelectTrigger>
-
-              <SelectContent>
-                {EMPLOYMENT_STATUSES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {isEditMode && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Account Status</label>
-
-              <div className="flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={saving || status === "DISABLED"}
-                  onClick={() => {
-                    setStatus(status === "ACTIVE" ? "INACTIVE" : "ACTIVE");
-                  }}
-                  className={
-                    status === "ACTIVE"
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      : status === "INACTIVE"
-                        ? "border-rose-500 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                        : ""
-                  }
-                >
-                  {status === "ACTIVE"
-                    ? "● Active — Click to Deactivate"
-                    : status === "INACTIVE"
-                      ? "● Inactive — Click to Activate"
-                      : "● Disabled"}
-                </Button>
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {status === "ACTIVE"
-                  ? "This staff member currently has an active account."
-                  : status === "INACTIVE"
-                    ? "This staff member is inactive. Click the button to activate."
-                    : "Disabled accounts require a separate administrative workflow."}
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* PERSONAL INFORMATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Personal Information</SectionHeading>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Gender</label>
-
-            <Select
-              value={gender || "none"}
-              onValueChange={(value) => setGender(value === "none" ? "" : (value as StaffGender))}
-              disabled={saving}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select gender" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="none">Not specified</SelectItem>
-
-                {GENDERS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Date of Birth</label>
-
-            <Input
-              type="date"
-              value={dateOfBirth}
-              max={today()}
-              onChange={(event) => setDateOfBirth(event.target.value)}
-              disabled={saving}
-            />
-
-            {renderError(errors.dateOfBirth)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Blood Group</label>
-
-            <Select
-              value={bloodGroup || "none"}
-              onValueChange={(value) =>
-                setBloodGroup(value === "none" ? "" : (value as StaffBloodGroup))
-              }
-              disabled={saving}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select blood group" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="none">Not specified</SelectItem>
-
-                {BLOOD_GROUPS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </section>
-
-      {/* CONTACT INFORMATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Contact Information</SectionHeading>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Email Address</label>
-
-            <Input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="example@hospital.com"
-              maxLength={254}
-              disabled={saving}
-              aria-invalid={Boolean(errors.email)}
-            />
-
-            {renderError(errors.email)}
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Mobile Number</label>
-
-            <Input
-              type="tel"
-              value={mobileNumber}
-              onChange={(event) => setMobileNumber(event.target.value)}
-              placeholder="+91 9876543210"
-              maxLength={25}
-              disabled={saving}
-              aria-invalid={Boolean(errors.mobileNumber)}
-            />
-
-            {renderError(errors.mobileNumber)}
-          </div>
-
-          {accountType === "SYSTEM_USER" && (
-            <p className="text-xs text-muted-foreground sm:col-span-2">
-              At least one of email or mobile number is required for a system user.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* ADDRESS INFORMATION */}
-
-      <section className="space-y-4">
-        <SectionHeading>Address Information</SectionHeading>
-
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Address Line 1</label>
-
-            <Input
-              value={line1}
-              onChange={(event) => setLine1(event.target.value)}
-              placeholder="House number, street, area"
-              maxLength={150}
-              disabled={saving}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Address Line 2</label>
-
-            <Input
-              value={line2}
-              onChange={(event) => setLine2(event.target.value)}
-              placeholder="Landmark, locality"
-              maxLength={150}
-              disabled={saving}
-            />
-          </div>
-
-          <div className="max-w-sm space-y-2">
-            <label className="text-sm font-medium">Pincode</label>
-
-            <Input
-              value={pincode}
-              onChange={(event) => setPincode(event.target.value)}
-              placeholder="Enter pincode"
-              maxLength={15}
-              disabled={saving}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* SYSTEM ACCESS */}
-
-      {accountType === "SYSTEM_USER" && (
         <section className="space-y-4">
-          <SectionHeading>System Access</SectionHeading>
+          <SectionHeading>Account Information</SectionHeading>
 
-          {!isEditMode && (
+          {isEditMode && staff && (
             <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Password <span className="text-destructive">*</span>
-              </label>
+              <label className="text-sm font-medium">Employee ID</label>
 
-              <Input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter initial password"
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                disabled={saving}
-                aria-invalid={Boolean(errors.password)}
-              />
-
-              {renderError(errors.password)}
+              <Input value={staff.employeeId} disabled />
 
               <p className="text-xs text-muted-foreground">
-                Password must contain at least 8 characters.
+                Employee ID is generated automatically and cannot be edited.
               </p>
             </div>
           )}
 
           <div className="space-y-2">
             <label className="text-sm font-medium">
-              System Authorization Role
-              <span className="text-destructive"> *</span>
+              Account Type <span className="text-destructive">*</span>
             </label>
 
             <Select
-              value={systemRole || "none"}
-              onValueChange={(value) =>
-                setSystemRole(value === "none" ? "" : (value as StaffSystemRole))
-              }
-              disabled={saving}
+              value={accountType}
+              onValueChange={(value) => setAccountType(value as StaffAccountType)}
+              disabled={saving || isEditMode}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select system role" />
+                <SelectValue placeholder="Select account type" />
               </SelectTrigger>
 
               <SelectContent>
-                <SelectItem value="none">Select system role</SelectItem>
-
-                {SYSTEM_ROLES.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
+                <SelectItem value="SYSTEM_USER">System User</SelectItem>
+                <SelectItem value="EMPLOYEE_ONLY">Employee Only</SelectItem>
               </SelectContent>
             </Select>
 
-            {renderError(errors.role)}
-
             <p className="text-xs text-muted-foreground">
-              System authorization controls HMS access permissions. It is separate from the staff
-              designation.
+              System Users can log in to HMS. Employee Only records do not have login access.
             </p>
           </div>
         </section>
-      )}
 
-      {/* FORM ACTIONS */}
+        {/* BASIC INFORMATION */}
 
-      <div className="flex flex-col-reverse items-stretch justify-end gap-3 border-t pt-5 sm:flex-row">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
+        <section className="space-y-4">
+          <SectionHeading>Basic Information</SectionHeading>
 
-        <Button
-          type="submit"
-          disabled={saving || !formReady || (isEditMode && !isDirty) || loadingMasters}
-        >
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                First Name <span className="text-destructive">*</span>
+              </label>
 
-          {isEditMode ? "Update Staff" : "Create Staff"}
-        </Button>
+              <Input
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+                placeholder="Enter first name"
+                maxLength={100}
+                disabled={saving}
+                aria-invalid={Boolean(errors.firstName)}
+              />
+
+              {renderError(errors.firstName)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Middle Name</label>
+
+              <Input
+                value={middleName}
+                onChange={(event) => setMiddleName(event.target.value)}
+                placeholder="Enter middle name"
+                maxLength={100}
+                disabled={saving}
+                aria-invalid={Boolean(errors.middleName)}
+              />
+
+              {renderError(errors.middleName)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Last Name <span className="text-destructive">*</span>
+              </label>
+
+              <Input
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+                placeholder="Enter last name"
+                maxLength={100}
+                disabled={saving}
+                aria-invalid={Boolean(errors.lastName)}
+              />
+
+              {renderError(errors.lastName)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Display Name <span className="text-destructive">*</span>
+              </label>
+
+              <Input
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="Enter display name"
+                maxLength={150}
+                disabled={saving}
+                aria-invalid={Boolean(errors.displayName)}
+              />
+
+              {renderError(errors.displayName)}
+            </div>
+          </div>
+        </section>
+
+        {/* DEPARTMENT AND DESIGNATION */}
+
+        <section className="space-y-4">
+          <SectionHeading>Department & Designation</SectionHeading>
+
+          {masterError && <p className="text-sm text-destructive">{masterError}</p>}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Department</label>
+              <SearchableSelect
+                value={departmentId || "none"}
+                onValueChange={(value) => setDepartmentId(value === "none" ? "" : value)}
+                placeholder="Select department"
+                searchPlaceholder="Search department..."
+                emptyMessage="No department found."
+                disabled={saving || loadingMasters}
+                options={[
+                  {
+                    value: "none",
+                    label: "No Department",
+                  },
+                  ...departments.map((department) => ({
+                    value: department._id,
+                    label:
+                      department.departmentName +
+                      (department.status !== "ACTIVE" ? " (Inactive)" : ""),
+                    disabled: department.status !== "ACTIVE",
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Designation</label>
+              <SearchableSelect
+                value={designationId || "none"}
+                onValueChange={(value) => setDesignationId(value === "none" ? "" : value)}
+                placeholder="Select designation"
+                searchPlaceholder="Search designation..."
+                emptyMessage="No designation found."
+                disabled={saving || loadingMasters}
+                options={[
+                  {
+                    value: "none",
+                    label: "No Designation",
+                  },
+                  ...roles.map((role) => ({
+                    value: role._id,
+                    label: role.roleName + (role.status !== "ACTIVE" ? " (Inactive)" : ""),
+                    disabled: role.status !== "ACTIVE",
+                  })),
+                ]}
+              />
+            </div>
+          </div>
+
+          {loadingMasters && (
+            <p className="text-xs text-muted-foreground">Loading departments and designations...</p>
+          )}
+        </section>
+
+        {/* EMPLOYMENT INFORMATION */}
+
+        <section className="space-y-4">
+          <SectionHeading>Employment Information</SectionHeading>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Joining Date</label>
+
+              <Input
+                type="date"
+                value={joiningDate}
+                max={today()}
+                onChange={(event) => setJoiningDate(event.target.value)}
+                disabled={saving}
+                aria-invalid={Boolean(errors.joiningDate)}
+              />
+
+              {renderError(errors.joiningDate)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Employment Type</label>
+
+              <Select
+                value={employmentType || "none"}
+                onValueChange={(value) =>
+                  setEmploymentType(value === "none" ? "" : (value as EmploymentType))
+                }
+                disabled={saving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select employment type" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="none">Not specified</SelectItem>
+
+                  {EMPLOYMENT_TYPES.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Employment Status</label>
+
+              <Select
+                value={employmentStatus}
+                onValueChange={(value) => setEmploymentStatus(value as EmploymentStatus)}
+                disabled={saving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select employment status" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  {EMPLOYMENT_STATUSES.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {isEditMode && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Account Status</label>
+
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving || status === "DISABLED"}
+                    onClick={() => {
+                      setStatus(status === "ACTIVE" ? "INACTIVE" : "ACTIVE");
+                    }}
+                    className={
+                      status === "ACTIVE"
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        : status === "INACTIVE"
+                          ? "border-rose-500 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                          : ""
+                    }
+                  >
+                    {status === "ACTIVE"
+                      ? "● Active — Click to Deactivate"
+                      : status === "INACTIVE"
+                        ? "● Inactive — Click to Activate"
+                        : "● Disabled"}
+                  </Button>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  {status === "ACTIVE"
+                    ? "This staff member currently has an active account."
+                    : status === "INACTIVE"
+                      ? "This staff member is inactive. Click the button to activate."
+                      : "Disabled accounts require a separate administrative workflow."}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* PERSONAL INFORMATION */}
+
+        <section className="space-y-4">
+          <SectionHeading>Personal Information</SectionHeading>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Gender</label>
+
+              <Select
+                value={gender || "none"}
+                onValueChange={(value) => setGender(value === "none" ? "" : (value as StaffGender))}
+                disabled={saving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select gender" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="none">Not specified</SelectItem>
+
+                  {GENDERS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Date of Birth</label>
+
+              <Input
+                type="date"
+                value={dateOfBirth}
+                max={today()}
+                onChange={(event) => setDateOfBirth(event.target.value)}
+                disabled={saving}
+                aria-invalid={Boolean(errors.dateOfBirth)}
+              />
+
+              {renderError(errors.dateOfBirth)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Blood Group</label>
+
+              <Select
+                value={bloodGroup || "none"}
+                onValueChange={(value) =>
+                  setBloodGroup(value === "none" ? "" : (value as StaffBloodGroup))
+                }
+                disabled={saving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select blood group" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="none">Not specified</SelectItem>
+
+                  {BLOOD_GROUPS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </section>
+
+        {/* CONTACT INFORMATION */}
+
+        <section className="space-y-4">
+          <SectionHeading>Contact Information</SectionHeading>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Email Address</label>
+
+              <Input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="example@hospital.com"
+                maxLength={254}
+                disabled={saving}
+                aria-invalid={Boolean(errors.email)}
+              />
+
+              {renderError(errors.email)}
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Mobile Number</label>
+
+              <Input
+                type="tel"
+                value={mobileNumber}
+                onChange={(event) => setMobileNumber(event.target.value)}
+                placeholder="+91 9876543210"
+                maxLength={25}
+                disabled={saving}
+                aria-invalid={Boolean(errors.mobileNumber)}
+              />
+
+              {renderError(errors.mobileNumber)}
+            </div>
+
+            {accountType === "SYSTEM_USER" && (
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                At least one of email or mobile number is required for a system user.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* ADDRESS INFORMATION */}
+
+        <section className="space-y-4">
+          <SectionHeading>Address Information</SectionHeading>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Address Line 1</label>
+
+              <Input
+                value={line1}
+                onChange={(event) => setLine1(event.target.value)}
+                placeholder="House number, street, area"
+                maxLength={150}
+                disabled={saving}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Address Line 2</label>
+
+              <Input
+                value={line2}
+                onChange={(event) => setLine2(event.target.value)}
+                placeholder="Landmark, locality"
+                maxLength={150}
+                disabled={saving}
+              />
+            </div>
+
+            <div className="max-w-sm space-y-2">
+              <label className="text-sm font-medium">Pincode</label>
+
+              <Input
+                value={pincode}
+                onChange={(event) => setPincode(event.target.value)}
+                placeholder="Enter pincode"
+                maxLength={15}
+                disabled={saving}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* SYSTEM ACCESS */}
+
+        {accountType === "SYSTEM_USER" && (
+          <section className="space-y-4">
+            <SectionHeading>System Access</SectionHeading>
+
+            {!isEditMode && (
+              <div className="space-y-2">
+                <label className="text-sm font-medium">
+                  Password <span className="text-destructive">*</span>
+                </label>
+
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter initial password"
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  disabled={saving}
+                  aria-invalid={Boolean(errors.password)}
+                />
+
+                {renderError(errors.password)}
+
+                <p className="text-xs text-muted-foreground">
+                  Password must contain at least 8 characters.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                System Authorization Role
+                <span className="text-destructive"> *</span>
+              </label>
+
+              <Select
+                value={systemRole || "none"}
+                onValueChange={(value) =>
+                  setSystemRole(value === "none" ? "" : (value as StaffSystemRole))
+                }
+                disabled={saving}
+              >
+                <SelectTrigger aria-invalid={Boolean(errors.role)}>
+                  <SelectValue placeholder="Select system role" />
+                </SelectTrigger>
+
+                <SelectContent>
+                  <SelectItem value="none">Select system role</SelectItem>
+
+                  {SYSTEM_ROLES.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {renderError(errors.role)}
+
+              <p className="text-xs text-muted-foreground">
+                System authorization controls HMS access permissions. It is separate from the staff
+                designation.
+              </p>
+            </div>
+          </section>
+        )}
       </div>
+      {/* FORM ACTIONS */}
+      <FormActions
+        isEditMode={isEditMode}
+        isDirty={isDirty}
+        saving={saving}
+        loading={loadingMasters || !formReady}
+        onCancel={onCancel}
+        submitLabel="Create Staff"
+        editLabel="Update Staff"
+      />
     </form>
   );
 }

@@ -206,7 +206,7 @@ export default function StaffPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [accountTab, setAccountTab] = useState<AccountTab>("ALL");
-const [filterOpen, setFilterOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [designationFilter, setDesignationFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -235,28 +235,22 @@ const [filterOpen, setFilterOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<Staff | null>(null);
   const [nextStatus, setNextStatus] = useState<"ACTIVE" | "INACTIVE" | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  // ----------------------------------------
-  // Selection
-  // ----------------------------------------
 
+  // Selection
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // ========================================
   // 4. Search Debounce
-  // ========================================
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
+      const trimmedSearch = search.trim();
+
+      setDebouncedSearch(trimmedSearch.length >= 2 ? trimmedSearch : "");
     }, 400);
 
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // ========================================
   // 5. Build Server Query
-  // ========================================
-
   const queryParams = useMemo<StaffListQuery>(() => {
     const params: StaffListQuery = {
       page,
@@ -288,9 +282,9 @@ const [filterOpen, setFilterOpen] = useState(false);
     if (employmentFilter !== "ALL") {
       params.employmentType = employmentFilter as StaffListQuery["employmentType"];
     }
-if (genderFilter !== "ALL") {
-  params.gender = genderFilter as StaffListQuery["gender"];
-}
+    if (genderFilter !== "ALL") {
+      params.gender = genderFilter as StaffListQuery["gender"];
+    }
     return params;
   }, [
     page,
@@ -543,7 +537,7 @@ if (genderFilter !== "ALL") {
   };
 
   // ========================================
-  // Export Data - All Matching Records
+  // EXPORT DATA - ALL MATCHING RECORDS
   // ========================================
 
   const getAllFilteredStaff = async (): Promise<Staff[]> => {
@@ -551,218 +545,7 @@ if (genderFilter !== "ALL") {
       ...queryParams,
       page: 1,
     });
-    const handleExportExcel = async () => {
-      try {
-        const records = await getAllFilteredStaff();
 
-        if (records.length === 0) {
-          toast.error("No staff records available to export.");
-          return;
-        }
-
-        const exportData = records.map((staff, index) => ({
-          "S.No": index + 1,
-          "Employee ID": staff.employeeId,
-          "Staff Name": staff.displayName,
-          "First Name": staff.firstName,
-          "Middle Name": staff.middleName || "-",
-          "Last Name": staff.lastName,
-          Department: getDepartmentName(staff, departments),
-          Designation: getDesignationName(staff, designations),
-          "Account Type": formatLabel(staff.accountType),
-          "Employment Type": formatLabel(staff.employmentType),
-          "Employment Status": formatLabel(staff.employmentStatus),
-          Status: formatLabel(staff.status),
-          Email: staff.email || "-",
-          Mobile: staff.mobileNumber || "-",
-          "Joining Date": staff.joiningDate
-            ? new Date(staff.joiningDate).toLocaleDateString("en-IN")
-            : "-",
-        }));
-
-        const worksheet = XLSX.utils.json_to_sheet(exportData);
-        const workbook = XLSX.utils.book_new();
-
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
-
-        XLSX.writeFile(workbook, "Staff_Report.xlsx");
-
-        toast.success("Staff Excel report downloaded.");
-      } catch (error) {
-        console.error("Staff Excel export failed:", error);
-        toast.error("Unable to export staff records.");
-      }
-    };
-    const handleDownloadPdf = async () => {
-      try {
-        const records = await getAllFilteredStaff();
-
-        downloadTablePDF({
-          title: "Hospital Staff Report",
-          fileName: "Staff_Report",
-          orientation: "landscape",
-          columns: [
-            {
-              header: "Employee ID",
-              value: (staff) => staff.employeeId,
-            },
-            {
-              header: "Staff Name",
-              value: (staff) => staff.displayName,
-            },
-            {
-              header: "Department",
-              value: (staff) => getDepartmentName(staff, departments),
-            },
-            {
-              header: "Designation",
-              value: (staff) => getDesignationName(staff, designations),
-            },
-            {
-              header: "Account Type",
-              value: (staff) => formatLabel(staff.accountType),
-            },
-            {
-              header: "Employment",
-              value: (staff) => formatLabel(staff.employmentType),
-            },
-            {
-              header: "Status",
-              value: (staff) => formatLabel(staff.status),
-            },
-            {
-              header: "Email",
-              value: (staff) => staff.email || "-",
-            },
-            {
-              header: "Mobile",
-              value: (staff) => staff.mobileNumber || "-",
-            },
-          ],
-          rows: records,
-        });
-
-        toast.success("Staff PDF report downloaded.");
-      } catch (error) {
-        console.error("Staff PDF export failed:", error);
-        toast.error(error instanceof Error ? error.message : "Unable to export staff PDF.");
-      }
-    };
-    const handlePrintReport = async () => {
-      try {
-        const records = await getAllFilteredStaff();
-
-        if (records.length === 0) {
-          toast.error("No staff records available to print.");
-          return;
-        }
-
-        const printWindow = window.open("", "_blank");
-
-        if (!printWindow) {
-          toast.error("Please allow pop-ups to print the staff report.");
-          return;
-        }
-
-        const escapeHtml = (value: unknown) =>
-          String(value ?? "-").replace(/[&<>"']/g, (character) => {
-            const entities: Record<string, string> = {
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            };
-
-            return entities[character];
-          });
-
-        const rows = records
-          .map(
-            (staff, index) => `
-          <tr>
-            <td>${index + 1}</td>
-            <td>${escapeHtml(staff.employeeId)}</td>
-            <td>${escapeHtml(staff.displayName)}</td>
-            <td>${escapeHtml(getDepartmentName(staff, departments))}</td>
-            <td>${escapeHtml(getDesignationName(staff, designations))}</td>
-            <td>${escapeHtml(formatLabel(staff.accountType))}</td>
-            <td>${escapeHtml(formatLabel(staff.status))}</td>
-            <td>${escapeHtml(staff.email || "-")}</td>
-            <td>${escapeHtml(staff.mobileNumber || "-")}</td>
-          </tr>
-        `,
-          )
-          .join("");
-
-        printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Hospital Staff Report</title>
-          <style>
-            body {
-              font-family: Arial, sans-serif;
-              padding: 24px;
-              color: #222;
-            }
-            h2 { margin-bottom: 6px; }
-            p { color: #666; font-size: 12px; }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              margin-top: 20px;
-              font-size: 11px;
-            }
-            th, td {
-              border: 1px solid #ccc;
-              padding: 8px;
-              text-align: left;
-            }
-            th {
-              background: #eaf0f6;
-            }
-            tr { page-break-inside: avoid; }
-            @media print {
-              body { padding: 0; }
-            }
-          </style>
-        </head>
-        <body>
-          <h2>Hospital Staff Report</h2>
-          <p>Generated: ${escapeHtml(new Date().toLocaleString("en-IN"))}</p>
-          <p>Total Records: ${records.length}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>S.No</th>
-                <th>Employee ID</th>
-                <th>Staff Name</th>
-                <th>Department</th>
-                <th>Designation</th>
-                <th>Account Type</th>
-                <th>Status</th>
-                <th>Email</th>
-                <th>Mobile</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-          <script>
-            window.onload = () => {
-              window.print();
-            };
-          </script>
-        </body>
-      </html>
-    `);
-
-        printWindow.document.close();
-      } catch (error) {
-        console.error("Staff print failed:", error);
-        toast.error("Unable to prepare staff report for printing.");
-      }
-    };
     const allRecords = [...firstResult.staff];
     const totalPages = firstResult.pagination.totalPages;
 
@@ -777,10 +560,240 @@ if (genderFilter !== "ALL") {
 
     return allRecords;
   };
+
   // ========================================
-  // 10. Account Tabs
+  // EXPORT EXCEL - ALL MATCHING RECORDS
   // ========================================
 
+  const handleExportExcel = async () => {
+    try {
+      const records = await getAllFilteredStaff();
+
+      if (records.length === 0) {
+        toast.error("No staff records available to export.");
+        return;
+      }
+
+      const exportData = records.map((staff, index) => ({
+        "S.No": index + 1,
+        "Employee ID": staff.employeeId,
+        "Staff Name": staff.displayName,
+        "First Name": staff.firstName,
+        "Middle Name": staff.middleName || "-",
+        "Last Name": staff.lastName,
+        Department: getDepartmentName(staff, departments),
+        Designation: getDesignationName(staff, designations),
+        "Account Type": formatLabel(staff.accountType),
+        "Employment Type": formatLabel(staff.employmentType),
+        "Employment Status": formatLabel(staff.employmentStatus),
+        Status: formatLabel(staff.status),
+        Email: staff.email || "-",
+        Mobile: staff.mobileNumber || "-",
+        "Joining Date": staff.joiningDate
+          ? new Date(staff.joiningDate).toLocaleDateString("en-IN")
+          : "-",
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Staff");
+
+      XLSX.writeFile(workbook, "Staff_Report.xlsx");
+
+      toast.success("Staff Excel report downloaded.");
+    } catch (error) {
+      console.error("Staff Excel export failed:", error);
+      toast.error("Unable to export staff records.");
+    }
+  };
+
+  // ========================================
+  // DOWNLOAD PDF - ALL MATCHING RECORDS
+  // ========================================
+
+  const handleDownloadPdf = async () => {
+    try {
+      const records = await getAllFilteredStaff();
+
+      if (records.length === 0) {
+        toast.error("No staff records available to download.");
+        return;
+      }
+
+      downloadTablePDF<Staff>({
+        title: "Hospital Staff Report",
+        fileName: "Staff_Report",
+        orientation: "landscape",
+        columns: [
+          {
+            header: "Employee ID",
+            value: (staff) => staff.employeeId,
+          },
+          {
+            header: "Staff Name",
+            value: (staff) => staff.displayName,
+          },
+          {
+            header: "Department",
+            value: (staff) => getDepartmentName(staff, departments),
+          },
+          {
+            header: "Designation",
+            value: (staff) => getDesignationName(staff, designations),
+          },
+          {
+            header: "Account Type",
+            value: (staff) => formatLabel(staff.accountType),
+          },
+          {
+            header: "Employment",
+            value: (staff) => formatLabel(staff.employmentType),
+          },
+          {
+            header: "Status",
+            value: (staff) => formatLabel(staff.status),
+          },
+          {
+            header: "Email",
+            value: (staff) => staff.email || "-",
+          },
+          {
+            header: "Mobile",
+            value: (staff) => staff.mobileNumber || "-",
+          },
+        ],
+        rows: records,
+      });
+
+      toast.success("Staff PDF report downloaded.");
+    } catch (error) {
+      console.error("Staff PDF export failed:", error);
+      toast.error(error instanceof Error ? error.message : "Unable to export staff PDF.");
+    }
+  };
+
+  // ========================================
+  // PRINT REPORT - ALL MATCHING RECORDS
+  // ========================================
+
+  const handlePrintReport = async () => {
+    try {
+      const records = await getAllFilteredStaff();
+
+      if (records.length === 0) {
+        toast.error("No staff records available to print.");
+        return;
+      }
+
+      const printWindow = window.open("", "_blank");
+
+      if (!printWindow) {
+        toast.error("Please allow pop-ups to print the staff report.");
+        return;
+      }
+
+      const escapeHtml = (value: unknown) =>
+        String(value ?? "-").replace(/[&<>"']/g, (character) => {
+          const entities: Record<string, string> = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          };
+
+          return entities[character];
+        });
+
+      const rows = records
+        .map(
+          (staff, index) => `
+            <tr>
+              <td>${index + 1}</td>
+              <td>${escapeHtml(staff.employeeId)}</td>
+              <td>${escapeHtml(staff.displayName)}</td>
+              <td>${escapeHtml(getDepartmentName(staff, departments))}</td>
+              <td>${escapeHtml(getDesignationName(staff, designations))}</td>
+              <td>${escapeHtml(formatLabel(staff.accountType))}</td>
+              <td>${escapeHtml(formatLabel(staff.employmentType))}</td>
+              <td>${escapeHtml(formatLabel(staff.status))}</td>
+              <td>${escapeHtml(staff.email || "-")}</td>
+              <td>${escapeHtml(staff.mobileNumber || "-")}</td>
+            </tr>
+          `,
+        )
+        .join("");
+
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Hospital Staff Report</title>
+            <style>
+              body {
+                font-family: Arial, sans-serif;
+                padding: 24px;
+                color: #222;
+              }
+              h2 { margin-bottom: 6px; }
+              p { color: #666; font-size: 12px; }
+              table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+                font-size: 11px;
+              }
+              th, td {
+                border: 1px solid #ccc;
+                padding: 8px;
+                text-align: left;
+              }
+              th { background: #eaf0f6; }
+              tr { page-break-inside: avoid; }
+              @page { size: A4 landscape; margin: 12mm; }
+              @media print {
+                body { padding: 0; }
+              }
+            </style>
+          </head>
+          <body>
+            <h2>Hospital Staff Report</h2>
+            <p>Generated: ${escapeHtml(new Date().toLocaleString("en-IN"))}</p>
+            <p>Total Records: ${records.length}</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>S.No</th>
+                  <th>Employee ID</th>
+                  <th>Staff Name</th>
+                  <th>Department</th>
+                  <th>Designation</th>
+                  <th>Account Type</th>
+                  <th>Employment</th>
+                  <th>Status</th>
+                  <th>Email</th>
+                  <th>Mobile</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <script>
+              window.onload = () => {
+                window.print();
+              };
+            </script>
+          </body>
+        </html>
+      `);
+
+      printWindow.document.close();
+    } catch (error) {
+      console.error("Staff print failed:", error);
+      toast.error("Unable to prepare staff report for printing.");
+    }
+  };
+  // 10. Account Tabs
   const handleAccountTabChange = (tab: AccountTab) => {
     setAccountTab(tab);
     setPage(1);
@@ -790,30 +803,45 @@ if (genderFilter !== "ALL") {
   // ========================================
   // 11. Filter Changes
   // ========================================
-
   const handleFilterChange = (setter: (value: string) => void, value: string) => {
     setter(value);
     setPage(1);
     setSelectedIds([]);
   };
 
+  const hasActiveFilters =
+    departmentFilter !== "ALL" ||
+    designationFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    employmentFilter !== "ALL" ||
+    genderFilter !== "ALL";
+
+  const activeFilterCount = [
+    departmentFilter !== "ALL",
+    designationFilter !== "ALL",
+    statusFilter !== "ALL",
+    employmentFilter !== "ALL",
+    genderFilter !== "ALL",
+  ].filter(Boolean).length;
+
   const clearFilters = () => {
-    setSearch("");
-    setDebouncedSearch("");
-
-    setAccountTab("ALL");
-
     setDepartmentFilter("ALL");
     setDesignationFilter("ALL");
     setStatusFilter("ALL");
     setEmploymentFilter("ALL");
+    setGenderFilter("ALL");
 
-    setShowMoreFilters(false);
-
+    setFilterOpen(false);
     setPage(1);
     setSelectedIds([]);
   };
 
+  const clearSearch = () => {
+    setSearch("");
+    setDebouncedSearch("");
+    setPage(1);
+    setSelectedIds([]);
+  };
   // ========================================
   // 12. Selection
   // ========================================
@@ -1159,7 +1187,7 @@ if (genderFilter !== "ALL") {
       {/* PAGE HEADER */}
       {/* ================================== */}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Users className="h-6 w-6" />
@@ -1179,7 +1207,7 @@ if (genderFilter !== "ALL") {
       {/* KPI CARDS */}
       {/* ================================== */}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <KpiCard
           title="Total Staff"
           value={kpis.totalStaff}
@@ -1233,7 +1261,7 @@ if (genderFilter !== "ALL") {
         <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
           {/* LIST HEADER */}
 
-          <div className="print-hide flex flex-col justify-between gap-4 border-b p-5 lg:flex-row lg:items-center">
+          <div className="print-hide flex flex-col justify-between gap-4 border-b p-4 sm:p-5 xl:flex-row xl:items-center">
             <div>
               <h2 className="text-lg font-semibold">Staff List</h2>
 
@@ -1251,7 +1279,12 @@ if (genderFilter !== "ALL") {
               )}
 
               <RefreshButton onRefresh={handleRefresh} loading={loading || kpiLoading} />
-              <Button type="button" variant="outline" size="sm" onClick={exportExcel}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleExportExcel()}
+              >
                 <Download className="mr-2 h-4 w-4" />
                 Export Excel
               </Button>
@@ -1259,13 +1292,18 @@ if (genderFilter !== "ALL") {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={exportPDF}
+                onClick={() => void handleDownloadPdf()}
                 disabled={loading || staffList.length === 0}
               >
                 <FileDown className="mr-2 h-4 w-4" />
                 Download PDF
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={printReport}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handlePrintReport()}
+              >
                 <Printer className="mr-2 h-4 w-4" />
                 Print Report
               </Button>
@@ -1280,192 +1318,491 @@ if (genderFilter !== "ALL") {
           {/* ACCOUNT TYPE TABS */}
           {/* ================================== */}
 
-          <div className="print-hide flex flex-wrap gap-2 border-b p-4">
+          <div className="print-hide grid grid-cols-1 gap-2 border-b p-3 sm:flex sm:flex-wrap sm:p-4">
             <Button
+              className="w-full sm:w-auto"
               size="sm"
               variant={accountTab === "ALL" ? "default" : "outline"}
               onClick={() => handleAccountTabChange("ALL")}
             >
-              All Staff ({kpis.totalStaff})
+              All Staff
             </Button>
 
             <Button
+              className="w-full sm:w-auto"
               size="sm"
               variant={accountTab === "SYSTEM_USER" ? "default" : "outline"}
               onClick={() => handleAccountTabChange("SYSTEM_USER")}
             >
-              System Users ({kpis.systemUsers})
+              System Users
             </Button>
 
             <Button
+              className="w-full sm:w-auto"
               size="sm"
               variant={accountTab === "EMPLOYEE_ONLY" ? "default" : "outline"}
               onClick={() => handleAccountTabChange("EMPLOYEE_ONLY")}
             >
-              Employee Only ({kpis.employeeOnly})
+              Employee Only
             </Button>
           </div>
 
-          {/* ================================== */}
           {/* SEARCH AND FILTER TOOLBAR */}
-          {/* ================================== */}
 
-          <div className="print-hide space-y-3 border-b p-4">
-            <div className="flex flex-col gap-3 xl:flex-row">
+          <div className="print-hide border-b p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <SearchInput
                 value={search}
                 onChange={(value) => {
-                  setSearch(value);
+                  setSearch(value.slice(0, 100));
                   setPage(1);
+                  setSelectedIds([]);
                 }}
+                onClear={clearSearch}
                 placeholder="Search by name, Employee ID, email, mobile..."
-                containerClassName="w-full xl:flex-1"
+                maxLength={100}
+                containerClassName="w-full sm:flex-1 sm:max-w-md"
               />
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:w-auto">
-                {/* Department */}
-
-                <Select
-                  value={departmentFilter}
-                  onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setFilterOpen((current) => !current)}
+                  className="w-full shrink-0 sm:w-auto"
                 >
-                  <SelectTrigger className="w-full sm:w-[170px]">
-                    <SelectValue placeholder="Department" />
-                  </SelectTrigger>
+                  <Filter className="mr-2 h-4 w-4" />
+                  Filters
+                  {hasActiveFilters && (
+                    <span className="ml-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
 
-                  <SelectContent>
-                    <SelectItem value="ALL">All Departments</SelectItem>
-
-                    {departments
-                      .filter((department) => department.status === "ACTIVE")
-                      .map((department) => (
-                        <SelectItem key={department._id} value={department._id}>
-                          {department.departmentName}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-
-                {/* Designation */}
-
-                <Select
-                  value={designationFilter}
-                  onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
-                >
-                  <SelectTrigger className="w-full sm:w-[170px]">
-                    <SelectValue placeholder="Designation" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="ALL">All Designations</SelectItem>
-
-                    {designations
-                      .filter((designation) => designation.status === "ACTIVE")
-                      .map((designation) => (
-                        <SelectItem key={designation._id} value={designation._id}>
-                          {designation.roleName}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-
-                {/* Status */}
-
-                <Select
-                  value={statusFilter}
-                  onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
-                >
-                  <SelectTrigger className="w-full sm:w-[150px]">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    <SelectItem value="ALL">All Status</SelectItem>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                    <SelectItem value="INACTIVE">Inactive</SelectItem>
-                    <SelectItem value="DISABLED">Disabled</SelectItem>
-                  </SelectContent>
-                </Select>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Clear all filters"
+                    aria-label="Clear all filters"
+                    onClick={clearFilters}
+                    className="h-9 w-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowMoreFilters((previous) => !previous)}
-              >
-                <Filter className="mr-2 h-4 w-4" />
-                More Filters
-              </Button>
             </div>
 
-            {/* MORE FILTERS */}
+            {/* FILTER PANEL */}
 
-            {showMoreFilters && (
-              <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center">
-                <Select
-                  value={employmentFilter}
-                  onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
-                >
-                  <SelectTrigger className="w-full sm:w-[200px]">
-                    <SelectValue placeholder="Employment Type" />
-                  </SelectTrigger>
+            {filterOpen && (
+              <div className="mt-4 rounded-lg border bg-muted/20 p-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                  {/* DEPARTMENT */}
 
-                  <SelectContent>
-                    <SelectItem value="ALL">All Employment Types</SelectItem>
-                    <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                    <SelectItem value="PART_TIME">Part Time</SelectItem>
-                    <SelectItem value="CONTRACT">Contract</SelectItem>
-                    <SelectItem value="VISITING">Visiting</SelectItem>
-                    <SelectItem value="TRAINEE">Trainee</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Department</label>
 
-                <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
-                  Clear All Filters
-                </Button>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={departmentFilter}
+                        onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="ALL">All Departments</SelectItem>
+
+                          {departments
+                            .filter((item) => item.status === "ACTIVE")
+                            .map((department) => (
+                              <SelectItem key={department._id} value={department._id}>
+                                {department.departmentName}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+
+                      {departmentFilter !== "ALL" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Clear department"
+                          onClick={() => handleFilterChange(setDepartmentFilter, "ALL")}
+                          className="h-9 w-9 shrink-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* DESIGNATION */}
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Designation</label>
+
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={designationFilter}
+                        onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="ALL">All Designations</SelectItem>
+
+                          {designations
+                            .filter((item) => item.status === "ACTIVE")
+                            .map((designation) => (
+                              <SelectItem key={designation._id} value={designation._id}>
+                                {designation.roleName}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+
+                      {designationFilter !== "ALL" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Clear designation"
+                          onClick={() => handleFilterChange(setDesignationFilter, "ALL")}
+                          className="h-9 w-9 shrink-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* STATUS */}
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Status</label>
+
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={statusFilter}
+                        onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="ALL">All Status</SelectItem>
+                          <SelectItem value="ACTIVE">Active</SelectItem>
+                          <SelectItem value="INACTIVE">Inactive</SelectItem>
+                          <SelectItem value="DISABLED">Disabled</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {statusFilter !== "ALL" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Clear status"
+                          onClick={() => handleFilterChange(setStatusFilter, "ALL")}
+                          className="h-9 w-9 shrink-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* EMPLOYMENT TYPE */}
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Employment Type</label>
+
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={employmentFilter}
+                        onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="ALL">All Employment Types</SelectItem>
+                          <SelectItem value="FULL_TIME">Full Time</SelectItem>
+                          <SelectItem value="PART_TIME">Part Time</SelectItem>
+                          <SelectItem value="CONTRACT">Contract</SelectItem>
+                          <SelectItem value="VISITING">Visiting</SelectItem>
+                          <SelectItem value="TRAINEE">Trainee</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {employmentFilter !== "ALL" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Clear employment type"
+                          onClick={() => handleFilterChange(setEmploymentFilter, "ALL")}
+                          className="h-9 w-9 shrink-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* GENDER */}
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Gender</label>
+
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={genderFilter}
+                        onValueChange={(value) => handleFilterChange(setGenderFilter, value)}
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue />
+                        </SelectTrigger>
+
+                        <SelectContent>
+                          <SelectItem value="ALL">All Genders</SelectItem>
+                          <SelectItem value="MALE">Male</SelectItem>
+                          <SelectItem value="FEMALE">Female</SelectItem>
+                          <SelectItem value="OTHER">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+
+                      {genderFilter !== "ALL" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          title="Clear gender"
+                          onClick={() => handleFilterChange(setGenderFilter, "ALL")}
+                          className="h-9 w-9 shrink-0"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
-
-          {/* ================================== */}
           {/* SELECT ALL */}
-          {/* ================================== */}
-
-          <div className="print-hide flex items-center gap-3 border-b px-5 py-3">
+          <div className="print-hide flex flex-wrap items-center gap-3 border-b px-4 py-3 sm:px-5">
             <Checkbox
               checked={allPageSelected}
               onCheckedChange={(checked) => handleSelectAll(checked === true)}
               aria-label="Select all staff on this page"
             />
-
             <span className="text-sm text-muted-foreground">Select all on this page</span>
-
             {selectedIds.length > 0 && (
               <span className="text-sm font-medium text-primary">
                 {selectedIds.length} selected
               </span>
             )}
           </div>
+          {/* ================================== */}
+          {/* MOBILE STAFF CARDS */}
+          {/* ================================== */}
+
+          <div className="space-y-3 p-3 md:hidden">
+            {loading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="animate-pulse space-y-3 rounded-xl border p-4">
+                    <div className="h-4 w-1/2 rounded bg-muted" />
+                    <div className="h-3 w-2/3 rounded bg-muted" />
+                    <div className="h-3 w-1/3 rounded bg-muted" />
+                  </div>
+                ))}
+              </div>
+            ) : staffList.length === 0 ? (
+              <div className="rounded-xl border px-4 py-10 text-center text-sm text-muted-foreground">
+                {debouncedSearch.length >= 2
+                  ? "No staff records match your search."
+                  : hasActiveFilters
+                    ? "No staff records match the selected filters."
+                    : "No staff records found."}
+              </div>
+            ) : (
+              staffList.map((staff, index) => (
+                <div key={staff._id} className="rounded-xl border bg-card p-4 shadow-sm">
+                  {/* CARD HEADER */}
+
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <Checkbox
+                        checked={selectedIds.includes(staff._id)}
+                        onCheckedChange={(checked) => handleSelectRow(staff._id, checked === true)}
+                        aria-label={`Select ${staff.displayName}`}
+                        className="mt-1"
+                      />
+
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                        {getInitials(staff.displayName)}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-foreground">
+                          {staff.displayName}
+                        </p>
+
+                        <p className="text-xs text-muted-foreground">{staff.employeeId}</p>
+
+                        <p className="mt-1 break-all text-xs text-muted-foreground">
+                          {staff.email || staff.mobileNumber || "-"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* CARD ACTIONS */}
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-9 w-9 shrink-0"
+                          aria-label={`Actions for ${staff.displayName}`}
+                        >
+                          <MoreHorizontal className="h-5 w-5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => void handleViewStaff(staff)}>
+                          <Eye className="mr-2 h-4 w-4" />
+                          View Details
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem onClick={() => void handleEditStaff(staff)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Edit Staff
+                        </DropdownMenuItem>
+
+                        <DropdownMenuItem
+                          className="text-destructive focus:text-destructive"
+                          onClick={() => handleDeleteClick(staff)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete Staff
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  {/* CARD DETAILS */}
+
+                  <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Department</p>
+                      <p className="break-words text-sm font-medium">
+                        {getDepartmentName(staff, departments)}
+                      </p>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Designation</p>
+                      <p className="break-words text-sm font-medium">
+                        {getDesignationName(staff, designations)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground">Account Type</p>
+                      <Badge
+                        variant={staff.accountType === "SYSTEM_USER" ? "default" : "outline"}
+                        className="mt-1"
+                      >
+                        {formatLabel(staff.accountType)}
+                      </Badge>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-muted-foreground">Employment</p>
+                      <p className="mt-1 text-sm font-medium">
+                        {formatLabel(staff.employmentType)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* CARD FOOTER */}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Status</p>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={staff.status === "DISABLED"}
+                        onClick={() => handleStatusChangeClick(staff)}
+                        className="mt-1 h-auto p-0 hover:bg-transparent"
+                      >
+                        <Badge
+                          variant={getStatusVariant(staff.status)}
+                          className={
+                            staff.status === "ACTIVE"
+                              ? "border border-emerald-500 bg-emerald-50 text-emerald-700"
+                              : staff.status === "INACTIVE"
+                                ? "border border-rose-500 bg-rose-50 text-rose-700"
+                                : ""
+                          }
+                        >
+                          {formatLabel(staff.status)}
+                        </Badge>
+                      </Button>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">
+                      #{(pagination.currentPage - 1) * pagination.limit + index + 1}
+                    </p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
 
           {/* ================================== */}
-          {/* STAFF TABLE */}
+          {/* TABLET AND DESKTOP STAFF TABLE */}
           {/* ================================== */}
 
-          <div className="w-full overflow-x-auto">
+          <div className="hidden w-full overflow-x-auto md:block">
             <DataTable
               columns={columns}
               data={staffList}
               getRowKey={(staff) => staff._id}
               loading={loading}
-              emptyMessage="No staff records found."
+              emptyMessage={
+                debouncedSearch.length >= 2
+                  ? "No staff records match your search."
+                  : hasActiveFilters
+                    ? "No staff records match the selected filters."
+                    : "No staff records found."
+              }
             />
           </div>
-
           {/* ================================== */}
           {/* TABLE FOOTER / PAGINATION */}
           {/* ================================== */}
 
-          <div className="flex flex-col gap-4 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             {/* LEFT: Rows per page */}
 
             <div className="flex items-center">
@@ -1481,7 +1818,7 @@ if (genderFilter !== "ALL") {
 
             {/* RIGHT: Pagination */}
 
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            <div className="flex flex-wrap items-center justify-start gap-3 sm:justify-end">
               <DataTablePagination
                 currentPage={pagination.currentPage}
                 totalPages={Math.max(1, pagination.totalPages)}
@@ -1514,6 +1851,7 @@ if (genderFilter !== "ALL") {
             : "Enter the details to register a new staff member."
         }
         className="sm:max-w-3xl lg:max-w-5xl"
+        scrollable
       >
         <StaffForm
           staff={editingStaff}
@@ -1536,10 +1874,13 @@ if (genderFilter !== "ALL") {
         title="Staff Details"
         description="Complete staff profile and information."
         className="sm:max-w-3xl lg:max-w-5xl"
+        scrollable
       >
         {selectedStaff && (
           <StaffDetails
             staff={selectedStaff}
+            departments={departments}
+            designations={designations}
             onEdit={() => {
               const staff = selectedStaff;
 

@@ -7,13 +7,7 @@ import { useFormDirty } from "@/hooks/useFormDirty";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
 
 import { createInvestigation, updateInvestigation } from "./investigation.service";
 import { getModalities } from "../imaging-scanning/imagingScanningService";
@@ -149,17 +143,16 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
 
         if (!isMounted) return;
 
-        const list = Array.isArray(response) ? response : (response?.modalities ?? []);
+        const list: Modality[] = Array.isArray(response) ? response : (response?.modalities ?? []);
 
         setModalities(list);
 
-        // Preserve an existing selection when editing.
         const existingId = getModalityId(investigation?.modalityId);
 
+        // Preserve an existing selection when editing.
         if (existingId) {
-          const existingIsInList = list.some((modality: Modality) => modality._id === existingId);
+          const existingIsInList = list.some((modality) => modality._id === existingId);
 
-          // Keep the existing ID even if it is no longer in the active list.
           if (!existingIsInList) {
             setModalityId(existingId);
           }
@@ -176,7 +169,7 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
       }
     };
 
-    loadModalities();
+    void loadModalities();
 
     return () => {
       isMounted = false;
@@ -348,6 +341,14 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
     }
   };
 
+  const modalityOptions = [
+    { value: "", label: "No Modality" },
+    ...modalities.map((modality) => ({
+      value: modality._id,
+      label: `${modality.modalityName} (${modality.modalityCode})`,
+    })),
+  ];
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -459,33 +460,18 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
 
         {/* MODALITY */}
         <div className="space-y-2">
-          <label htmlFor="modalityId" className="text-sm font-medium">
-            Modality
-          </label>
+          <label className="text-sm font-medium">Modality</label>
 
-          <Select
-            value={modalityId || "NONE"}
-            onValueChange={(value) => setModalityId(value === "NONE" ? "" : value)}
+          <SearchableSelect
+            value={modalityId}
+            onValueChange={setModalityId}
+            options={modalityOptions}
+            placeholder={loadingModalities ? "Loading modalities..." : "Select modality (optional)"}
+            searchPlaceholder="Search modality..."
+            emptyMessage="No modality found."
             disabled={saving || loadingModalities}
-          >
-            <SelectTrigger id="modalityId">
-              <SelectValue
-                placeholder={
-                  loadingModalities ? "Loading modalities..." : "Select modality (optional)"
-                }
-              />
-            </SelectTrigger>
-
-            <SelectContent>
-              <SelectItem value="NONE">No Modality</SelectItem>
-
-              {modalities.map((modality) => (
-                <SelectItem key={modality._id} value={modality._id}>
-                  {modality.modalityName} ({modality.modalityCode})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            className="h-10"
+          />
 
           {modalityLoadError && (
             <p className="text-sm text-destructive">

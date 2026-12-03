@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 
 import {
@@ -8,6 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+import { cn } from "@/lib/utils";
+
 interface FormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -15,6 +18,7 @@ interface FormDialogProps {
   description?: string;
   children: ReactNode;
   className?: string;
+  scrollable?: boolean;
 }
 
 export function FormDialog({
@@ -23,28 +27,37 @@ export function FormDialog({
   title,
   description,
   children,
-  className = "",
+  className,
+  scrollable = false,
 }: FormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={`
-          w-[calc(100%-2rem)]
-          max-h-[90vh]
-          max-w-lg
-          overflow-y-auto
-          rounded-xl
-          p-6
-          ${className}
-        `}
+        className={cn(
+          "w-[calc(100%-1rem)] max-w-lg rounded-xl",
+          scrollable
+            ? "flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0"
+            : "max-h-[90dvh] overflow-y-auto",
+          className,
+        )}
       >
-        <DialogHeader>
+        <DialogHeader
+          className={scrollable ? "shrink-0 border-b px-6 py-4" : undefined}
+        >
           <DialogTitle>{title}</DialogTitle>
 
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description && (
+            <DialogDescription>{description}</DialogDescription>
+          )}
         </DialogHeader>
 
-        {children}
+        {scrollable ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {children}
+          </div>
+        ) : (
+          children
+        )}
       </DialogContent>
     </Dialog>
   );

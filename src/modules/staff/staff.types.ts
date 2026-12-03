@@ -25,13 +25,20 @@ export type StaffSystemRole =
   | "RADIOLOGIST"
   | "ADMIN_STAFF"
   | "SECURITY";
-// 2. Staff Address
+// 2. Staff Address , Populated location reference
+export interface StaffLocationRef {
+  _id: string;
+  name: string;
+  code?: string;
+}
+export type StaffLocationValue = StaffLocationRef | string | null;
+// Staff Address
 export interface StaffAddress {
   line1?: string;
   line2?: string;
-  stateId?: string | null;
-  districtId?: string | null;
-  talukaId?: string | null;
+  stateId?: StaffLocationValue;
+  districtId?: StaffLocationValue;
+  talukaId?: StaffLocationValue;
   pincode?: string;
 }
 // 3. Populated Master References
