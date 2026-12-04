@@ -24,7 +24,9 @@ type Modality = {
   modalityCode: string;
   status?: "ACTIVE" | "INACTIVE";
 };
+const CATEGORY_OPTIONS = ["Laboratory", "imagescanning"];
 
+const TYPE_OPTIONS = ["Clinical Pathology", "Biochemistry"];
 type InvestigationFormProps = {
   investigation?: Investigation | null;
   onSuccess: () => void;
@@ -413,12 +415,26 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
             Category <span className="text-destructive">*</span>
           </label>
 
-          <Input
-            id="category"
+          <SearchableSelect
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            placeholder="e.g. Laboratory"
+            onValueChange={(value) => {
+              setCategory(value);
+              setErrors((previous) => ({ ...previous, category: undefined }));
+            }}
+            options={[
+              ...CATEGORY_OPTIONS.map((item) => ({
+                value: item,
+                label: item,
+              })),
+              ...(category && !CATEGORY_OPTIONS.includes(category)
+                ? [{ value: category, label: category }]
+                : []),
+            ]}
+            placeholder="Select category"
+            searchPlaceholder="Search category..."
+            emptyMessage="No category found."
             disabled={saving}
+            className="h-10"
           />
 
           {errors.category && <p className="text-sm text-destructive">{errors.category}</p>}
@@ -430,14 +446,25 @@ export function InvestigationForm({ investigation, onSuccess, onCancel }: Invest
             Type <span className="text-destructive">*</span>
           </label>
 
-          <Input
-            id="type"
+          <SearchableSelect
             value={type}
-            onChange={(event) => setType(event.target.value)}
-            placeholder="e.g. Hematology"
+            onValueChange={(value) => {
+              setType(value);
+              setErrors((previous) => ({ ...previous, type: undefined }));
+            }}
+            options={[
+              ...TYPE_OPTIONS.map((item) => ({
+                value: item,
+                label: item,
+              })),
+              ...(type && !TYPE_OPTIONS.includes(type) ? [{ value: type, label: type }] : []),
+            ]}
+            placeholder="Select type"
+            searchPlaceholder="Search type..."
+            emptyMessage="No type found."
             disabled={saving}
+            className="h-10"
           />
-
           {errors.type && <p className="text-sm text-destructive">{errors.type}</p>}
         </div>
 

@@ -1,6 +1,4 @@
-/**
- * Shared styles for consistent form layouts and text wrapping.
- */
+//Shared styles for consistent form layouts and text wrapping.
 
 /** Prevent form fields and their containers from causing horizontal overflow. */
 export const FORM_FIELD_WRAPPER = "w-full min-w-0 max-w-full";

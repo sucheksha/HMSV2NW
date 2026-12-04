@@ -20,13 +20,7 @@ import * as XLSX from "xlsx";
 import { SearchInput } from "@/components/common/SearchInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
 import {
   Dialog,
   DialogContent,
@@ -78,7 +72,9 @@ import {
 import type { Investigation, InvestigationStatus } from "./investigation.types";
 
 import { InvestigationForm } from "./InvestigationForm";
-
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
+import { FORM_TEXT_DISPLAY } from "@/components/common/forms/form.styles";
+import { getModalities } from "../imaging-scanning/imagingScanningService";
 // --------------------------------------------------
 // HELPERS
 // --------------------------------------------------
@@ -138,6 +134,12 @@ const getModalityDetails = (value: Investigation["modalityId"]) => {
     code: value.modalityCode || "-",
   };
 };
+type Modality = {
+  _id: string;
+  modalityName: string;
+  modalityCode: string;
+  status?: "ACTIVE" | "INACTIVE";
+};
 // --------------------------------------------------
 // STATUS BADGE
 // --------------------------------------------------
@@ -165,10 +167,10 @@ function StatusBadge({ status }: { status: InvestigationStatus }) {
 
 function DetailItem({ label, value }: { label: string; value?: string | number | null }) {
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
 
-      <p className="text-sm font-medium">
+      <p className={`text-sm font-medium ${FORM_TEXT_DISPLAY}`}>
         {value === null || value === undefined || value === "" ? "-" : value}
       </p>
     </div>
@@ -212,7 +214,9 @@ export default function InvestigationPage() {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [sampleTypeFilter, setSampleTypeFilter] = useState("ALL");
-
+  const [modalityFilter, setModalityFilter] = useState("ALL");
+  const [modalities, setModalities] = useState<Modality[]>([]);
+  const [loadingModalities, setLoadingModalities] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -293,6 +297,7 @@ export default function InvestigationPage() {
         category: categoryFilter === "ALL" ? undefined : categoryFilter,
         type: typeFilter === "ALL" ? undefined : typeFilter,
         sampleType: sampleTypeFilter === "ALL" ? undefined : sampleTypeFilter,
+        modalityId: modalityFilter === "ALL" ? undefined : modalityFilter,
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
         sortBy: "createdAt",
@@ -349,6 +354,7 @@ export default function InvestigationPage() {
     sampleTypeFilter,
     fromDate,
     toDate,
+    modalityFilter,
   ]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -357,6 +363,41 @@ export default function InvestigationPage() {
 
     return () => window.clearTimeout(timer);
   }, [search]);
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadModalities = async () => {
+      setLoadingModalities(true);
+
+      try {
+        const response = await getModalities({
+          status: "ACTIVE",
+          page: 1,
+          limit: 100,
+        });
+
+        if (!isMounted) return;
+
+        const list = Array.isArray(response) ? response : (response?.modalities ?? []);
+
+        setModalities(list);
+      } catch {
+        if (!isMounted) return;
+
+        toast.error("Unable to load modalities.");
+      } finally {
+        if (isMounted) {
+          setLoadingModalities(false);
+        }
+      }
+    };
+
+    void loadModalities();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   // Automatically fetch whenever pagination or filters change.
   useEffect(() => {
     void loadInvestigations();
@@ -423,6 +464,7 @@ export default function InvestigationPage() {
     categoryFilter !== "ALL" ||
     typeFilter !== "ALL" ||
     sampleTypeFilter !== "ALL" ||
+    modalityFilter !== "ALL" ||
     Boolean(fromDate) ||
     Boolean(toDate);
 
@@ -435,6 +477,7 @@ export default function InvestigationPage() {
     setCategoryFilter("ALL");
     setTypeFilter("ALL");
     setSampleTypeFilter("ALL");
+    setModalityFilter("ALL");
     setFromDate("");
     setToDate("");
     setCurrentPage(1);
@@ -1089,6 +1132,7 @@ export default function InvestigationPage() {
                             categoryFilter !== "ALL",
                             typeFilter !== "ALL",
                             sampleTypeFilter !== "ALL",
+                            modalityFilter !== "ALL",
                             Boolean(fromDate),
                             Boolean(toDate),
                           ].filter(Boolean).length
@@ -1117,31 +1161,29 @@ export default function InvestigationPage() {
 
               {filterOpen && (
                 <div className="mt-4 rounded-lg border border-slate-200 bg-muted/20 p-4">
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-6">
                     {/* STATUS */}
 
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Status</label>
 
                       <div className="flex items-center gap-2">
-                        <Select
+                        <SearchableSelect
                           value={statusFilter}
                           onValueChange={(value) => {
                             setStatusFilter(value as InvestigationStatus | "ALL");
                             resetToFirstPage();
                           }}
-                        >
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Status</SelectItem>
-                            <SelectItem value="ACTIVE">Active</SelectItem>
-                            <SelectItem value="INACTIVE">Inactive</SelectItem>
-                          </SelectContent>
-                        </Select>
-
+                          options={[
+                            { value: "ALL", label: "All Status" },
+                            { value: "ACTIVE", label: "Active" },
+                            { value: "INACTIVE", label: "Inactive" },
+                          ]}
+                          placeholder="Select status"
+                          searchPlaceholder="Search status..."
+                          emptyMessage="No status found."
+                          className="h-9"
+                        />
                         {statusFilter !== "ALL" && (
                           <Button
                             type="button"
@@ -1167,28 +1209,24 @@ export default function InvestigationPage() {
                       <label className="text-sm font-medium">Category</label>
 
                       <div className="flex items-center gap-2">
-                        <Select
+                        <SearchableSelect
                           value={categoryFilter}
                           onValueChange={(value) => {
                             setCategoryFilter(value);
                             resetToFirstPage();
                           }}
-                        >
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Categories</SelectItem>
-
-                            {categories.map((category) => (
-                              <SelectItem key={category} value={category}>
-                                {category}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-
+                          options={[
+                            { value: "ALL", label: "All Categories" },
+                            ...categories.map((category) => ({
+                              value: category,
+                              label: category,
+                            })),
+                          ]}
+                          placeholder="Select category"
+                          searchPlaceholder="Search category..."
+                          emptyMessage="No category found."
+                          className="h-9"
+                        />
                         {categoryFilter !== "ALL" && (
                           <Button
                             type="button"
@@ -1214,28 +1252,24 @@ export default function InvestigationPage() {
                       <label className="text-sm font-medium">Type</label>
 
                       <div className="flex items-center gap-2">
-                        <Select
+                        <SearchableSelect
                           value={typeFilter}
                           onValueChange={(value) => {
                             setTypeFilter(value);
                             resetToFirstPage();
                           }}
-                        >
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Types</SelectItem>
-
-                            {types.map((type) => (
-                              <SelectItem key={type} value={type}>
-                                {type}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-
+                          options={[
+                            { value: "ALL", label: "All Types" },
+                            ...types.map((type) => ({
+                              value: type,
+                              label: type,
+                            })),
+                          ]}
+                          placeholder="Select type"
+                          searchPlaceholder="Search type..."
+                          emptyMessage="No type found."
+                          className="h-9"
+                        />
                         {typeFilter !== "ALL" && (
                           <Button
                             type="button"
@@ -1261,28 +1295,24 @@ export default function InvestigationPage() {
                       <label className="text-sm font-medium">Sample Type</label>
 
                       <div className="flex items-center gap-2">
-                        <Select
-                          value={sampleTypeFilter}
-                          onValueChange={(value) => {
-                            setSampleTypeFilter(value);
-                            resetToFirstPage();
-                          }}
-                        >
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Sample Types</SelectItem>
-
-                            {sampleTypes.map((sampleType) => (
-                              <SelectItem key={sampleType} value={sampleType}>
-                                {sampleType}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-
+                       <SearchableSelect
+  value={sampleTypeFilter}
+  onValueChange={(value) => {
+    setSampleTypeFilter(value);
+    resetToFirstPage();
+  }}
+  options={[
+    { value: "ALL", label: "All Sample Types" },
+    ...sampleTypes.map((sampleType) => ({
+      value: sampleType,
+      label: sampleType,
+    })),
+  ]}
+  placeholder="Select sample type"
+  searchPlaceholder="Search sample type..."
+  emptyMessage="No sample type found."
+  className="h-9"
+/>
                         {sampleTypeFilter !== "ALL" && (
                           <Button
                             type="button"
@@ -1301,7 +1331,54 @@ export default function InvestigationPage() {
                         )}
                       </div>
                     </div>
+                    {/* MODALITY */}
 
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Modality</label>
+
+                      <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <SearchableSelect
+                            value={modalityFilter}
+                            onValueChange={(value) => {
+                              setModalityFilter(value);
+                              resetToFirstPage();
+                            }}
+                            options={[
+                              { value: "ALL", label: "All Modalities" },
+                              ...modalities.map((modality) => ({
+                                value: modality._id,
+                                label: `${modality.modalityName} (${modality.modalityCode})`,
+                              })),
+                            ]}
+                            placeholder={
+                              loadingModalities ? "Loading modalities..." : "Select modality"
+                            }
+                            searchPlaceholder="Search modality..."
+                            emptyMessage="No modality found."
+                            disabled={loadingModalities}
+                            className="h-9"
+                          />
+                        </div>
+
+                        {modalityFilter !== "ALL" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title="Clear modality filter"
+                            aria-label="Clear modality filter"
+                            onClick={() => {
+                              setModalityFilter("ALL");
+                              resetToFirstPage();
+                            }}
+                            className="h-9 w-9 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                     {/* FROM DATE */}
 
                     <div className="space-y-2">
@@ -1477,7 +1554,7 @@ export default function InvestigationPage() {
           {/* VIEW DETAILS */}
 
           <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-            <DialogContent className="max-w-3xl">
+            <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[90vh] overflow-x-hidden overflow-y-auto sm:w-[calc(100vw-2rem)]">
               <DialogHeader>
                 <DialogTitle>Investigation Details</DialogTitle>
 
@@ -1561,12 +1638,12 @@ export default function InvestigationPage() {
                     />
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 p-4">
+                  <div className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 p-4">
                     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       Description
                     </p>
 
-                    <p className="mt-2 text-sm leading-6">
+                    <p className="mt-2 w-full min-w-0 whitespace-pre-wrap break-all text-sm leading-6">
                       {selectedInvestigation.description || "No description provided."}
                     </p>
                   </div>

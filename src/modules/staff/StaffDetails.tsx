@@ -225,189 +225,198 @@ export function StaffDetails({
     );
   };
   return (
-    <div className="w-full space-y-5">
-      {/* ================================== */}
-      {/* STAFF PROFILE HEADER */}
-      {/* ================================== */}
+    <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+      <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-1 pb-4">
+        {/* ================================== */}
+        {/* STAFF PROFILE HEADER */}
+        {/* ================================== */}
 
-      <div className="flex flex-col gap-4 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">
-            {getInitials(fullName || "Staff")}
-          </div>
+        <div className="flex flex-col gap-4 rounded-xl border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">
+              {getInitials(fullName || "Staff")}
+            </div>
 
-          <div className="min-w-0 space-y-1">
-            <h2 className="break-words text-lg font-semibold">{fullName || "Staff"}</h2>
+            <div className="min-w-0 space-y-1">
+              <h2 className="break-words text-lg font-semibold">{fullName || "Staff"}</h2>
 
-            <p className="text-sm text-muted-foreground">{staff.employeeId}</p>
+              <p className="text-sm text-muted-foreground">{staff.employeeId}</p>
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Badge variant={staff.accountType === "SYSTEM_USER" ? "default" : "outline"}>
-                {formatLabel(staff.accountType)}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Badge variant={staff.accountType === "SYSTEM_USER" ? "default" : "outline"}>
+                  {formatLabel(staff.accountType)}
+                </Badge>
 
-              <Badge variant={getStatusVariant(staff.status)}>{formatLabel(staff.status)}</Badge>
+                <Badge variant={getStatusVariant(staff.status)}>{formatLabel(staff.status)}</Badge>
+              </div>
             </div>
           </div>
+
+          {onEdit && (
+            <div className="flex shrink-0 items-center">
+              <Button type="button" size="sm" onClick={onEdit}>
+                <Pencil className="mr-2 h-4 w-4" />
+                Edit Staff
+              </Button>
+            </div>
+          )}
         </div>
 
-        {onEdit && (
-          <div className="flex shrink-0 items-center">
-            <Button type="button" size="sm" onClick={onEdit}>
-              <Pencil className="mr-2 h-4 w-4" />
-              Edit Staff
-            </Button>
-          </div>
-        )}
-      </div>
+        {/* ================================== */}
+        {/* BASIC INFORMATION */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* BASIC INFORMATION */}
-      {/* ================================== */}
+        <DetailSection title="Basic Information" icon={<UserRound className="h-4 w-4" />}>
+          <DetailItem label="First Name" value={staff.firstName} />
 
-      <DetailSection title="Basic Information" icon={<UserRound className="h-4 w-4" />}>
-        <DetailItem label="First Name" value={staff.firstName} />
+          <DetailItem label="Middle Name" value={staff.middleName} />
 
-        <DetailItem label="Middle Name" value={staff.middleName} />
+          <DetailItem label="Last Name" value={staff.lastName} />
 
-        <DetailItem label="Last Name" value={staff.lastName} />
+          <DetailItem label="Display Name" value={staff.displayName} />
 
-        <DetailItem label="Display Name" value={staff.displayName} />
+          <DetailItem label="Employee ID" value={staff.employeeId} />
 
-        <DetailItem label="Employee ID" value={staff.employeeId} />
+          <DetailItem label="Account Type" value={formatLabel(staff.accountType)} />
 
-        <DetailItem label="Account Type" value={formatLabel(staff.accountType)} />
+          <DetailItem label="Department" value={departmentName} />
 
-        <DetailItem label="Department" value={departmentName} />
+          <DetailItem label="Designation" value={designationName} />
+        </DetailSection>
 
-        <DetailItem label="Designation" value={designationName} />
-      </DetailSection>
+        {/* ================================== */}
+        {/* EMPLOYMENT INFORMATION */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* EMPLOYMENT INFORMATION */}
-      {/* ================================== */}
+        <DetailSection
+          title="Employment Information"
+          icon={<BriefcaseBusiness className="h-4 w-4" />}
+        >
+          <DetailItem
+            label="Joining Date"
+            value={formatDate(staff.joiningDate)}
+            icon={<CalendarDays className="h-4 w-4" />}
+          />
 
-      <DetailSection
-        title="Employment Information"
-        icon={<BriefcaseBusiness className="h-4 w-4" />}
-      >
-        <DetailItem
-          label="Joining Date"
-          value={formatDate(staff.joiningDate)}
-          icon={<CalendarDays className="h-4 w-4" />}
-        />
+          <DetailItem label="Employment Type" value={formatLabel(staff.employmentType)} />
 
-        <DetailItem label="Employment Type" value={formatLabel(staff.employmentType)} />
+          <DetailItem label="Employment Status" value={formatLabel(staff.employmentStatus)} />
 
-        <DetailItem label="Employment Status" value={formatLabel(staff.employmentStatus)} />
+          <DetailItem label="Reporting To" value={getReferenceName(staff.reportingTo as any)} />
 
-        <DetailItem label="Reporting To" value={getReferenceName(staff.reportingTo as any)} />
+          <DetailItem label="Account Status" value={formatLabel(staff.status)} />
+        </DetailSection>
 
-        <DetailItem label="Account Status" value={formatLabel(staff.status)} />
-      </DetailSection>
+        {/* ================================== */}
+        {/* PERSONAL INFORMATION */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* PERSONAL INFORMATION */}
-      {/* ================================== */}
+        <DetailSection title="Personal Information" icon={<Contact className="h-4 w-4" />}>
+          <DetailItem label="Gender" value={formatLabel(staff.gender)} />
 
-      <DetailSection title="Personal Information" icon={<Contact className="h-4 w-4" />}>
-        <DetailItem label="Gender" value={formatLabel(staff.gender)} />
+          <DetailItem label="Date of Birth" value={formatDate(staff.dateOfBirth)} />
 
-        <DetailItem label="Date of Birth" value={formatDate(staff.dateOfBirth)} />
+          <DetailItem label="Blood Group" value={formatLabel(staff.bloodGroup)} />
+        </DetailSection>
 
-        <DetailItem label="Blood Group" value={formatLabel(staff.bloodGroup)} />
-      </DetailSection>
+        {/* ================================== */}
+        {/* CONTACT INFORMATION */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* CONTACT INFORMATION */}
-      {/* ================================== */}
-
-      <DetailSection title="Contact Information" icon={<Phone className="h-4 w-4" />}>
-        <DetailItem label="Email Address" value={staff.email} icon={<Mail className="h-4 w-4" />} />
-
-        <DetailItem
-          label="Mobile Number"
-          value={staff.mobileNumber}
-          icon={<Phone className="h-4 w-4" />}
-        />
-      </DetailSection>
-
-      {/* ================================== */}
-      {/* ADDRESS INFORMATION */}
-      {/* ================================== */}
-
-      <DetailSection title="Address Information" icon={<MapPin className="h-4 w-4" />}>
-        <DetailItem label="Address Line 1" value={address?.line1} />
-
-        <DetailItem label="Address Line 2" value={address?.line2} />
-
-        <DetailItem label="State" value={getLocationName(address?.stateId)} />
-
-        <DetailItem label="District" value={getLocationName(address?.districtId)} />
-
-        <DetailItem label="Taluka" value={getLocationName(address?.talukaId)} />
-
-        <DetailItem label="Pincode" value={address?.pincode} />
-      </DetailSection>
-
-      {/* ================================== */}
-      {/* SYSTEM ACCESS */}
-      {/* ================================== */}
-
-      {staff.accountType === "SYSTEM_USER" && (
-        <DetailSection title="System Access" icon={<ShieldCheck className="h-4 w-4" />}>
-          <DetailItem label="System Authorization Role" value={formatLabel(staff.role)} />
+        <DetailSection title="Contact Information" icon={<Phone className="h-4 w-4" />}>
+          <DetailItem
+            label="Email Address"
+            value={staff.email}
+            icon={<Mail className="h-4 w-4" />}
+          />
 
           <DetailItem
-            label="Last Login"
-            value={formatDateTime(staff.lastLogin)}
+            label="Mobile Number"
+            value={staff.mobileNumber}
+            icon={<Phone className="h-4 w-4" />}
+          />
+        </DetailSection>
+
+        {/* ================================== */}
+        {/* ADDRESS INFORMATION */}
+        {/* ================================== */}
+
+        <DetailSection title="Address Information" icon={<MapPin className="h-4 w-4" />}>
+          <DetailItem label="Address Line 1" value={address?.line1} />
+
+          <DetailItem label="Address Line 2" value={address?.line2} />
+
+          <DetailItem label="State" value={getLocationName(address?.stateId)} />
+
+          <DetailItem label="District" value={getLocationName(address?.districtId)} />
+
+          <DetailItem label="Taluka" value={getLocationName(address?.talukaId)} />
+
+          <DetailItem label="Pincode" value={address?.pincode} />
+        </DetailSection>
+
+        {/* ================================== */}
+        {/* SYSTEM ACCESS */}
+        {/* ================================== */}
+
+        {staff.accountType === "SYSTEM_USER" && (
+          <DetailSection title="System Access" icon={<ShieldCheck className="h-4 w-4" />}>
+            <DetailItem label="System Authorization Role" value={formatLabel(staff.role)} />
+
+            <DetailItem
+              label="Last Login"
+              value={formatDateTime(staff.lastLogin)}
+              icon={<Clock className="h-4 w-4" />}
+            />
+
+            <DetailItem
+              label="Must Change Password"
+              value={
+                staff.mustChangePassword === undefined
+                  ? "-"
+                  : staff.mustChangePassword
+                    ? "Yes"
+                    : "No"
+              }
+            />
+          </DetailSection>
+        )}
+
+        {/* ================================== */}
+        {/* AUDIT INFORMATION */}
+        {/* ================================== */}
+
+        <DetailSection title="Audit Information" icon={<Building2 className="h-4 w-4" />}>
+          <DetailItem
+            label="Created Date"
+            value={formatDateTime(staff.createdAt)}
+            icon={<CalendarDays className="h-4 w-4" />}
+          />
+
+          <DetailItem
+            label="Updated Date"
+            value={formatDateTime(staff.updatedAt)}
             icon={<Clock className="h-4 w-4" />}
           />
 
-          <DetailItem
-            label="Must Change Password"
-            value={
-              staff.mustChangePassword === undefined ? "-" : staff.mustChangePassword ? "Yes" : "No"
-            }
-          />
+          <DetailItem label="Created By" value={getReferenceName(staff.createdBy as any)} />
+
+          <DetailItem label="Updated By" value={getReferenceName(staff.updatedBy as any)} />
+
+          {staff.disabledAt && (
+            <DetailItem label="Disabled Date" value={formatDateTime(staff.disabledAt)} />
+          )}
         </DetailSection>
-      )}
-
-      {/* ================================== */}
-      {/* AUDIT INFORMATION */}
-      {/* ================================== */}
-
-      <DetailSection title="Audit Information" icon={<Building2 className="h-4 w-4" />}>
-        <DetailItem
-          label="Created Date"
-          value={formatDateTime(staff.createdAt)}
-          icon={<CalendarDays className="h-4 w-4" />}
-        />
-
-        <DetailItem
-          label="Updated Date"
-          value={formatDateTime(staff.updatedAt)}
-          icon={<Clock className="h-4 w-4" />}
-        />
-
-        <DetailItem label="Created By" value={getReferenceName(staff.createdBy as any)} />
-
-        <DetailItem label="Updated By" value={getReferenceName(staff.updatedBy as any)} />
-
-        {staff.disabledAt && (
-          <DetailItem label="Disabled Date" value={formatDateTime(staff.disabledAt)} />
-        )}
-      </DetailSection>
-
+      </div>
       {/* ================================== */}
       {/* FOOTER */}
       {/* ================================== */}
 
-      <div className="flex justify-end border-t pt-4">
-        <Button type="button" variant="outline" onClick={onClose}>
-          Close
-        </Button>
-      </div>
+     <div className="flex shrink-0 justify-end border-t bg-background px-1 py-4">
+  <Button type="button" variant="outline" onClick={onClose}>
+    Close
+  </Button>
+</div>
     </div>
   );
 }

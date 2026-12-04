@@ -1,3 +1,5 @@
+//Searchable dropdown with disabled options
+
 import { useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 

@@ -1,4 +1,4 @@
-/**
+/** Validation error checking and automatic scrolling to the first invalid field, 
  * Checks whether a form has any validation errors.
  */
 export function hasValidationErrors<T extends object>(errors: T): boolean {
