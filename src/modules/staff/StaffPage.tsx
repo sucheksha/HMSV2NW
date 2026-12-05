@@ -10,12 +10,14 @@ import {
   Pencil,
   Printer,
   FileDown,
+  FileText,
   Trash2,
   MoreHorizontal,
   Filter,
   Download,
   X,
 } from "lucide-react";
+import { downloadStaffProfileCards } from "./staffProfileCard.pdf";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { downloadTablePDF } from "@/components/common/pdfExport";
@@ -45,15 +47,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
 import { StaffForm } from "./StaffForm";
 import { StaffDetails } from "./StaffDetails";
 
@@ -883,7 +878,75 @@ export default function StaffPage() {
       toast.error("Unable to load staff details.");
     }
   };
+  // ========================================
+  // STAFF PROFILE CARD DOWNLOAD
+  // ========================================
 
+  const handleDownloadStaffCard = (staff: Staff) => {
+    try {
+      downloadStaffProfileCards([staff], {
+        getDepartmentName: (item) => getDepartmentName(item, departments),
+        getDesignationName: (item) => getDesignationName(item, designations),
+      });
+
+      toast.success("Staff profile card downloaded.");
+    } catch (error) {
+      console.error("Staff profile card download failed:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Unable to download staff profile card.",
+      );
+    }
+  };
+
+  const handleBulkDownloadStaffCards = () => {
+    const selectedStaff = staffList.filter((staff) => selectedIds.includes(staff._id));
+
+    if (selectedStaff.length === 0) {
+      toast.error("Please select at least one staff member.");
+      return;
+    }
+
+    try {
+      downloadStaffProfileCards(selectedStaff, {
+        getDepartmentName: (item) => getDepartmentName(item, departments),
+        getDesignationName: (item) => getDesignationName(item, designations),
+      });
+
+      toast.success(`Profile cards downloaded for ${selectedStaff.length} staff member(s).`);
+      // Clear selection after successful download
+      setSelectedIds([]);
+    } catch (error) {
+      console.error("Bulk staff card download failed:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Unable to download staff profile cards.",
+      );
+    }
+  };
+
+  // ========================================
+  // STAFF DOCUMENTS PLACEHOLDER
+  // ========================================
+
+  const handleStaffDocuments = (staff: Staff) => {
+    toast.info(`Staff Documents interface for ${staff.displayName} will be available soon.`);
+  };
+
+  // ========================================
+  // LOGIN SETUP EMAIL PLACEHOLDER
+  // ========================================
+
+  const handleSendLoginSetupEmail = (staff: Staff) => {
+    if (staff.accountType !== "SYSTEM_USER") return;
+
+    if (!staff.email) {
+      toast.error("Add an email address before sending a login setup link.");
+      return;
+    }
+
+    toast.info(
+      "Secure login setup email will be available after the email integration is implemented.",
+    );
+  };
   // ========================================
   // 15. Edit Staff
   // ========================================
@@ -1152,6 +1215,15 @@ export default function StaffPage() {
               <Pencil className="mr-2 h-4 w-4" />
               Edit Staff
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleDownloadStaffCard(staff)}>
+              <Download className="mr-2 h-4 w-4" />
+              Download Profile Card
+            </DropdownMenuItem>
+
+            <DropdownMenuItem onClick={() => handleStaffDocuments(staff)}>
+              <FileText className="mr-2 h-4 w-4" />
+              Documents
+            </DropdownMenuItem>
             <DropdownMenuItem
               className="text-destructive focus:text-destructive"
               onClick={() => handleDeleteClick(staff)}
@@ -1272,10 +1344,27 @@ export default function StaffPage() {
 
             <div className="flex flex-wrap items-center gap-2">
               {selectedIds.length > 0 && (
-                <Button variant="destructive" onClick={handleBulkDeleteClick} disabled={deleting}>
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Delete Selected ({selectedIds.length})
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleBulkDownloadStaffCards}
+                    disabled={loading}
+                  >
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Download Cards ({selectedIds.length})
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={handleBulkDeleteClick}
+                    disabled={deleting}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete Selected ({selectedIds.length})
+                  </Button>
+                </>
               )}
 
               <RefreshButton onRefresh={handleRefresh} loading={loading || kpiLoading} />
@@ -1407,26 +1496,21 @@ export default function StaffPage() {
                     <label className="text-sm font-medium">Department</label>
 
                     <div className="flex items-center gap-2">
-                      <Select
+                      <SearchableSelect
                         value={departmentFilter}
                         onValueChange={(value) => handleFilterChange(setDepartmentFilter, value)}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="ALL">All Departments</SelectItem>
-
-                          {departments
+                        placeholder="All Departments"
+                        searchPlaceholder="Search department..."
+                        options={[
+                          { value: "ALL", label: "All Departments" },
+                          ...departments
                             .filter((item) => item.status === "ACTIVE")
-                            .map((department) => (
-                              <SelectItem key={department._id} value={department._id}>
-                                {department.departmentName}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
+                            .map((department) => ({
+                              value: department._id,
+                              label: department.departmentName,
+                            })),
+                        ]}
+                      />
 
                       {departmentFilter !== "ALL" && (
                         <Button
@@ -1449,26 +1533,21 @@ export default function StaffPage() {
                     <label className="text-sm font-medium">Designation</label>
 
                     <div className="flex items-center gap-2">
-                      <Select
+                      <SearchableSelect
                         value={designationFilter}
                         onValueChange={(value) => handleFilterChange(setDesignationFilter, value)}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="ALL">All Designations</SelectItem>
-
-                          {designations
+                        placeholder="All Designations"
+                        searchPlaceholder="Search designation..."
+                        options={[
+                          { value: "ALL", label: "All Designations" },
+                          ...designations
                             .filter((item) => item.status === "ACTIVE")
-                            .map((designation) => (
-                              <SelectItem key={designation._id} value={designation._id}>
-                                {designation.roleName}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
+                            .map((designation) => ({
+                              value: designation._id,
+                              label: designation.roleName,
+                            })),
+                        ]}
+                      />
 
                       {designationFilter !== "ALL" && (
                         <Button
@@ -1491,21 +1570,18 @@ export default function StaffPage() {
                     <label className="text-sm font-medium">Status</label>
 
                     <div className="flex items-center gap-2">
-                      <Select
+                      <SearchableSelect
                         value={statusFilter}
                         onValueChange={(value) => handleFilterChange(setStatusFilter, value)}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="ALL">All Status</SelectItem>
-                          <SelectItem value="ACTIVE">Active</SelectItem>
-                          <SelectItem value="INACTIVE">Inactive</SelectItem>
-                          <SelectItem value="DISABLED">Disabled</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        placeholder="All Status"
+                        searchPlaceholder="Search status..."
+                        options={[
+                          { value: "ALL", label: "All Status" },
+                          { value: "ACTIVE", label: "Active" },
+                          { value: "INACTIVE", label: "Inactive" },
+                          { value: "DISABLED", label: "Disabled" },
+                        ]}
+                      />
 
                       {statusFilter !== "ALL" && (
                         <Button
@@ -1528,23 +1604,22 @@ export default function StaffPage() {
                     <label className="text-sm font-medium">Employment Type</label>
 
                     <div className="flex items-center gap-2">
-                      <Select
+                      <SearchableSelect
                         value={employmentFilter}
                         onValueChange={(value) => handleFilterChange(setEmploymentFilter, value)}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="ALL">All Employment Types</SelectItem>
-                          <SelectItem value="FULL_TIME">Full Time</SelectItem>
-                          <SelectItem value="PART_TIME">Part Time</SelectItem>
-                          <SelectItem value="CONTRACT">Contract</SelectItem>
-                          <SelectItem value="VISITING">Visiting</SelectItem>
-                          <SelectItem value="TRAINEE">Trainee</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        placeholder="All Employment Types"
+                        searchPlaceholder="Search employment type..."
+                        options={[
+                          { value: "ALL", label: "All Employment Types" },
+                          ...[
+                            { value: "FULL_TIME", label: "Full Time" },
+                            { value: "PART_TIME", label: "Part Time" },
+                            { value: "CONTRACT", label: "Contract" },
+                            { value: "VISITING", label: "Visiting" },
+                            { value: "TRAINEE", label: "Trainee" },
+                          ],
+                        ]}
+                      />
 
                       {employmentFilter !== "ALL" && (
                         <Button
@@ -1567,21 +1642,18 @@ export default function StaffPage() {
                     <label className="text-sm font-medium">Gender</label>
 
                     <div className="flex items-center gap-2">
-                      <Select
+                      <SearchableSelect
                         value={genderFilter}
                         onValueChange={(value) => handleFilterChange(setGenderFilter, value)}
-                      >
-                        <SelectTrigger className="flex-1">
-                          <SelectValue />
-                        </SelectTrigger>
-
-                        <SelectContent>
-                          <SelectItem value="ALL">All Genders</SelectItem>
-                          <SelectItem value="MALE">Male</SelectItem>
-                          <SelectItem value="FEMALE">Female</SelectItem>
-                          <SelectItem value="OTHER">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        placeholder="All Genders"
+                        searchPlaceholder="Search gender..."
+                        options={[
+                          { value: "ALL", label: "All Genders" },
+                          { value: "MALE", label: "Male" },
+                          { value: "FEMALE", label: "Female" },
+                          { value: "OTHER", label: "Other" },
+                        ]}
+                      />
 
                       {genderFilter !== "ALL" && (
                         <Button
@@ -1694,7 +1766,15 @@ export default function StaffPage() {
                           <Pencil className="mr-2 h-4 w-4" />
                           Edit Staff
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleDownloadStaffCard(staff)}>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download Profile Card
+                        </DropdownMenuItem>
 
+                        <DropdownMenuItem onClick={() => handleStaffDocuments(staff)}>
+                          <FileText className="mr-2 h-4 w-4" />
+                          Documents
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
                           onClick={() => handleDeleteClick(staff)}
@@ -1888,6 +1968,7 @@ export default function StaffPage() {
               setEditingStaff(staff);
               setFormOpen(true);
             }}
+            onSendLoginSetupEmail={() => handleSendLoginSetupEmail(selectedStaff)}
             onClose={() => setDetailsOpen(false)}
           />
         )}

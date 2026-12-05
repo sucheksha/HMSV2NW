@@ -29,6 +29,7 @@ type StaffDetailsProps = {
   designations: Role[];
   onEdit?: () => void;
   onClose?: () => void;
+  onSendLoginSetupEmail?: () => void;
 };
 
 // ==========================================
@@ -191,6 +192,7 @@ export function StaffDetails({
   designations,
   onEdit,
   onClose,
+  onSendLoginSetupEmail,
 }: StaffDetailsProps) {
   const fullName =
     staff.displayName ||
@@ -252,14 +254,32 @@ export function StaffDetails({
             </div>
           </div>
 
-          {onEdit && (
-            <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {staff.accountType === "SYSTEM_USER" && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!staff.email}
+                title={
+                  staff.email
+                    ? "Login setup email workflow will be available after email integration."
+                    : "Add an email address to this staff member first."
+                }
+                onClick={onSendLoginSetupEmail}
+              >
+                <Mail className="mr-2 h-4 w-4" />
+                Send Login Setup Email
+              </Button>
+            )}
+
+            {onEdit && (
               <Button type="button" size="sm" onClick={onEdit}>
                 <Pencil className="mr-2 h-4 w-4" />
                 Edit Staff
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* ================================== */}
@@ -412,11 +432,11 @@ export function StaffDetails({
       {/* FOOTER */}
       {/* ================================== */}
 
-     <div className="flex shrink-0 justify-end border-t bg-background px-1 py-4">
-  <Button type="button" variant="outline" onClick={onClose}>
-    Close
-  </Button>
-</div>
+      <div className="flex shrink-0 justify-end border-t bg-background px-1 py-4">
+        <Button type="button" variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </div>
   );
 }

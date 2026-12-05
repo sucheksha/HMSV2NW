@@ -4,13 +4,6 @@ import { FormActions } from "@/components/common/forms/FormActions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFormDirty } from "@/hooks/useFormDirty";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 import {
   hasValidationErrors,
@@ -55,7 +48,7 @@ type FormErrors = {
   displayName?: string;
   email?: string;
   mobileNumber?: string;
-  password?: string;
+
   role?: string;
   dateOfBirth?: string;
   joiningDate?: string;
@@ -156,8 +149,6 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // ==========================================
 
   const [accountType, setAccountType] = useState<StaffAccountType>("SYSTEM_USER");
-
-  const [password, setPassword] = useState("");
 
   const [systemRole, setSystemRole] = useState<StaffSystemRole | "">("");
 
@@ -291,15 +282,6 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // Compare initial and current values directly.
   const isDirty = useFormDirty(initialFormData, currentFormData);
 
-  const requiredFieldsComplete =
-    firstName.trim().length >= 2 &&
-    lastName.trim().length > 0 &&
-    displayName.trim().length >= 2 &&
-    (accountType !== "SYSTEM_USER" ||
-      ((email.trim().length > 0 || mobileNumber.trim().length > 0) &&
-        Boolean(systemRole) &&
-        (isEditMode || password.length >= 8)));
-
   // ==========================================
   // 6. Load Department and Role Masters
   // ==========================================
@@ -403,8 +385,6 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
 
     setSystemRole(staff?.role ?? "");
     setStatus(staff?.status ?? "ACTIVE");
-
-    setPassword("");
     setErrors({});
     setFormReady(true);
   }, [staff]);
@@ -412,11 +392,11 @@ export function StaffForm({ staff, saving, onSubmit, onCancel }: StaffFormProps)
   // ==========================================
   // Scroll to First Invalid Field
   // ==========================================
-useEffect(() => {
-  if (!hasValidationErrors(errors)) return;
+  useEffect(() => {
+    if (!hasValidationErrors(errors)) return;
 
-  return scrollToFirstInvalidField(formRef.current);
-}, [errors]);
+    return scrollToFirstInvalidField(formRef.current);
+  }, [errors]);
 
   // ==========================================
   // 8. Form Validation
@@ -461,51 +441,47 @@ useEffect(() => {
     } else if (trimmedDisplayName.length < 2 || trimmedDisplayName.length > 150) {
       newErrors.displayName = "Display name must contain 2 to 150 characters.";
     }
-
     // Email
-
-    if (email.trim().length > 254) {
+    const trimmedEmail = email.trim();
+    if (trimmedEmail.length > 254) {
       newErrors.email = "Email cannot exceed 254 characters.";
-    } else if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      newErrors.email = "Please enter a valid email address.";
+    } else if (
+      trimmedEmail &&
+      !/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/.test(
+        trimmedEmail,
+      )
+    ) {
+      newErrors.email = "Please enter a valid email address (example@hospital.com).";
     }
 
-    // Mobile
+    // Mobile Number
 
-    if (mobileNumber.trim().length > 25) {
-      newErrors.mobileNumber = "Mobile number cannot exceed 25 characters.";
-    } else if (mobileNumber.trim() && !/^\+?[\d\s().-]+$/.test(mobileNumber.trim())) {
-      newErrors.mobileNumber = "Please enter a valid mobile number.";
-    }
+    const trimmedMobile = mobileNumber.trim();
+    const digitsOnly = trimmedMobile.replace(/\D/g, "");
 
-    // SYSTEM_USER requires email or mobile.
+    const indianMobile =
+      digitsOnly.length === 10
+        ? digitsOnly
+        : digitsOnly.length === 12 && digitsOnly.startsWith("91")
+          ? digitsOnly.slice(2)
+          : "";
 
-    if (accountType === "SYSTEM_USER" && !email.trim() && !mobileNumber.trim()) {
-      newErrors.email = "A system user must have an email or mobile number.";
-
-      newErrors.mobileNumber = "An email or mobile number is required.";
-    }
-
-    // Password required only during SYSTEM_USER creation.
-
-    if (accountType === "SYSTEM_USER" && !isEditMode) {
-      if (!password) {
-        newErrors.password = "Password is required.";
-      } else if (password.length < 8) {
-        newErrors.password = "Password must be at least 8 characters.";
-      } else if (password.length > 128) {
-        newErrors.password = "Password cannot exceed 128 characters.";
-      }
+    if (!trimmedMobile) {
+      newErrors.mobileNumber = "Mobile number is required.";
+    } else if (
+      trimmedMobile.length > 25 ||
+      !/^[+]?[\d\s().-]+$/.test(trimmedMobile) ||
+      !/^[6-9]\d{9}$/.test(indianMobile)
+    ) {
+      newErrors.mobileNumber = "Please enter a valid 10-digit Indian mobile number.";
     }
 
     // System role required for SYSTEM_USER.
-
     if (accountType === "SYSTEM_USER" && !systemRole) {
       newErrors.role = "System authorization role is required.";
     }
 
     // Date validation
-
     if (dateOfBirth && dateOfBirth > today()) {
       newErrors.dateOfBirth = "Date of birth cannot be in the future.";
     }
@@ -563,7 +539,7 @@ useEffect(() => {
       bloodGroup: bloodGroup || null,
 
       email: email.trim() || null,
-      mobileNumber: mobileNumber.trim() || null,
+      mobileNumber: mobileNumber.trim(),
 
       address,
     };
@@ -602,7 +578,6 @@ useEffect(() => {
       const createData: CreateStaffRequest = {
         ...commonData,
         accountType: "SYSTEM_USER",
-        password,
         role: systemRole as StaffSystemRole,
       };
 
@@ -667,20 +642,17 @@ useEffect(() => {
               Account Type <span className="text-destructive">*</span>
             </label>
 
-            <Select
+            <SearchableSelect
               value={accountType}
               onValueChange={(value) => setAccountType(value as StaffAccountType)}
+              placeholder="Select account type"
+              searchPlaceholder="Search account type..."
               disabled={saving || isEditMode}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select account type" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="SYSTEM_USER">System User</SelectItem>
-                <SelectItem value="EMPLOYEE_ONLY">Employee Only</SelectItem>
-              </SelectContent>
-            </Select>
+              options={[
+                { value: "SYSTEM_USER", label: "System User" },
+                { value: "EMPLOYEE_ONLY", label: "Employee Only" },
+              ]}
+            />
 
             <p className="text-xs text-muted-foreground">
               System Users can log in to HMS. Employee Only records do not have login access.
@@ -848,49 +820,29 @@ useEffect(() => {
             <div className="space-y-2">
               <label className="text-sm font-medium">Employment Type</label>
 
-              <Select
+              <SearchableSelect
                 value={employmentType || "none"}
                 onValueChange={(value) =>
                   setEmploymentType(value === "none" ? "" : (value as EmploymentType))
                 }
+                placeholder="Select employment type"
+                searchPlaceholder="Search employment type..."
                 disabled={saving}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select employment type" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="none">Not specified</SelectItem>
-
-                  {EMPLOYMENT_TYPES.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={[{ value: "none", label: "Not specified" }, ...EMPLOYMENT_TYPES]}
+              />
             </div>
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Employment Status</label>
 
-              <Select
+              <SearchableSelect
                 value={employmentStatus}
                 onValueChange={(value) => setEmploymentStatus(value as EmploymentStatus)}
+                placeholder="Select employment status"
+                searchPlaceholder="Search employment status..."
                 disabled={saving}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select employment status" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  {EMPLOYMENT_STATUSES.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={EMPLOYMENT_STATUSES}
+              />
             </div>
 
             {isEditMode && (
@@ -942,25 +894,14 @@ useEffect(() => {
             <div className="space-y-2">
               <label className="text-sm font-medium">Gender</label>
 
-              <Select
+              <SearchableSelect
                 value={gender || "none"}
                 onValueChange={(value) => setGender(value === "none" ? "" : (value as StaffGender))}
+                placeholder="Select gender"
+                searchPlaceholder="Search gender..."
                 disabled={saving}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="none">Not specified</SelectItem>
-
-                  {GENDERS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={[{ value: "none", label: "Not specified" }, ...GENDERS]}
+              />
             </div>
 
             <div className="space-y-2">
@@ -981,27 +922,16 @@ useEffect(() => {
             <div className="space-y-2">
               <label className="text-sm font-medium">Blood Group</label>
 
-              <Select
+              <SearchableSelect
                 value={bloodGroup || "none"}
                 onValueChange={(value) =>
                   setBloodGroup(value === "none" ? "" : (value as StaffBloodGroup))
                 }
+                placeholder="Select blood group"
+                searchPlaceholder="Search blood group..."
                 disabled={saving}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select blood group" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="none">Not specified</SelectItem>
-
-                  {BLOOD_GROUPS.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={[{ value: "none", label: "Not specified" }, ...BLOOD_GROUPS]}
+              />
             </div>
           </div>
         </section>
@@ -1029,7 +959,9 @@ useEffect(() => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Mobile Number</label>
+              <label className="text-sm font-medium">
+                Mobile Number <span className="text-destructive">*</span>
+              </label>
 
               <Input
                 type="tel"
@@ -1043,12 +975,9 @@ useEffect(() => {
 
               {renderError(errors.mobileNumber)}
             </div>
-
-            {accountType === "SYSTEM_USER" && (
-              <p className="text-xs text-muted-foreground sm:col-span-2">
-                At least one of email or mobile number is required for a system user.
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              Mobile number is required for all staff members.
+            </p>
           </div>
         </section>
 
@@ -1102,59 +1031,22 @@ useEffect(() => {
           <section className="space-y-4">
             <SectionHeading>System Access</SectionHeading>
 
-            {!isEditMode && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Password <span className="text-destructive">*</span>
-                </label>
-
-                <Input
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter initial password"
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete="new-password"
-                  disabled={saving}
-                  aria-invalid={Boolean(errors.password)}
-                />
-
-                {renderError(errors.password)}
-
-                <p className="text-xs text-muted-foreground">
-                  Password must contain at least 8 characters.
-                </p>
-              </div>
-            )}
-
             <div className="space-y-2">
               <label className="text-sm font-medium">
                 System Authorization Role
                 <span className="text-destructive"> *</span>
               </label>
 
-              <Select
+              <SearchableSelect
                 value={systemRole || "none"}
                 onValueChange={(value) =>
                   setSystemRole(value === "none" ? "" : (value as StaffSystemRole))
                 }
+                placeholder="Select system role"
+                searchPlaceholder="Search system role..."
                 disabled={saving}
-              >
-                <SelectTrigger aria-invalid={Boolean(errors.role)}>
-                  <SelectValue placeholder="Select system role" />
-                </SelectTrigger>
-
-                <SelectContent>
-                  <SelectItem value="none">Select system role</SelectItem>
-
-                  {SYSTEM_ROLES.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={[{ value: "none", label: "Select system role" }, ...SYSTEM_ROLES]}
+              />
 
               {renderError(errors.role)}
 

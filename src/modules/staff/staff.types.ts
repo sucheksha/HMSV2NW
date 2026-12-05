@@ -143,18 +143,16 @@ export interface CreateStaffBase {
   address?: StaffAddress;
 
   email?: string | null;
-  mobileNumber?: string | null;
+  mobileNumber: string;
 }
 
 export type CreateStaffRequest =
   | (CreateStaffBase & {
       accountType: "SYSTEM_USER";
-      password: string;
       role: StaffSystemRole;
     })
   | (CreateStaffBase & {
       accountType: "EMPLOYEE_ONLY";
-      password?: never;
       role?: never;
     });
 
