@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { FormDialog } from "@/components/common/FormDialog";
 import { SearchInput } from "@/components/common/SearchInput";
 import { RefreshButton } from "@/components/common/RefreshButton";
-
+import { StaffDocuments } from "./StaffDocuments";
 import {
   DataTable,
   DataTablePageSize,
@@ -218,6 +218,8 @@ export default function StaffPage() {
   // ----------------------------------------
   // Dialogs
   // ----------------------------------------
+  const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [documentsStaff, setDocumentsStaff] = useState<Staff | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -923,12 +925,11 @@ export default function StaffPage() {
     }
   };
 
-  // ========================================
-  // STAFF DOCUMENTS PLACEHOLDER
-  // ========================================
+  // STAFF DOCUMENTS
 
   const handleStaffDocuments = (staff: Staff) => {
-    toast.info(`Staff Documents interface for ${staff.displayName} will be available soon.`);
+    setDocumentsStaff(staff);
+    setDocumentsOpen(true);
   };
 
   // ========================================
@@ -1973,6 +1974,19 @@ export default function StaffPage() {
           />
         )}
       </FormDialog>
+      {/* ================================== */}
+      {/* STAFF DOCUMENTS DIALOG */}
+      {/* ================================== */}
+
+      {documentsOpen && documentsStaff && (
+        <StaffDocuments
+          staff={documentsStaff}
+          onClose={() => {
+            setDocumentsOpen(false);
+            setDocumentsStaff(null);
+          }}
+        />
+      )}
       {/* DELETE CONFIRMATION */}
 
       <ConfirmDialog

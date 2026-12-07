@@ -1,21 +1,42 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 
 import { useFormDirty } from "@/hooks/useFormDirty";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
+import { FormActions } from "@/components/common/forms/FormActions";
+import {
+  SearchableSelect,
+  type SearchableOption,
+} from "@/components/common/forms/SearchableSelect";
+
+import {
+  FORM_FIELD_WRAPPER,
+  FORM_TEXTAREA,
+} from "@/components/common/forms/form.styles";
+
+import {
+  hasValidationErrors,
+  scrollToFirstInvalidField,
+} from "@/components/common/forms/form.utils";
+
 import { createDiagnosis, updateDiagnosis } from "./diagnosis.service";
 
-import type { Diagnosis, CreateDiagnosisRequest, UpdateDiagnosisRequest } from "./diagnosis.types";
+import type {
+  Diagnosis,
+  CreateDiagnosisRequest,
+  UpdateDiagnosisRequest,
+} from "./diagnosis.types";
 
 type DiagnosisFormProps = {
   diagnosis?: Diagnosis | null;
   onSuccess: () => void;
   onCancel: () => void;
+  categoryOptions?: SearchableOption[];
+  typeOptions?: SearchableOption[];
 };
 
 type FormErrors = {
@@ -42,24 +63,27 @@ const getErrorMessage = (error: unknown): string => {
       }
     ).response;
 
-    if (response?.data?.message) {
-      return response.data.message;
-    }
+    if (response?.data?.message) return response.data.message;
 
     if (response?.data?.errors?.length) {
       return response.data.errors.join(", ");
     }
   }
 
-  if (error instanceof Error) {
-    return error.message;
-  }
+  if (error instanceof Error) return error.message;
 
   return "Something went wrong. Please try again.";
 };
 
-export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormProps) {
+export function DiagnosisForm({
+  diagnosis,
+  onSuccess,
+  onCancel,
+  categoryOptions = [],
+  typeOptions = [],
+}: DiagnosisFormProps) {
   const isEditMode = Boolean(diagnosis);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   const [diagnosisName, setDiagnosisName] = useState("");
   const [diagnosisCode, setDiagnosisCode] = useState("");
@@ -73,10 +97,6 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
 
-  /*
-   * The form is considered dirty when the user changes
-   * any field from its original value.
-   */
   const initialFormData = {
     diagnosisName: diagnosis?.diagnosisName ?? "",
     diagnosisCode: diagnosis?.diagnosisCode ?? "",
@@ -101,27 +121,22 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
 
   const isDirty = useFormDirty(initialFormData, currentFormData);
 
+  // Scroll to the first invalid field after validation errors render.
   useEffect(() => {
-    if (diagnosis) {
-      setDiagnosisName(diagnosis.diagnosisName ?? "");
-      setDiagnosisCode(diagnosis.diagnosisCode ?? "");
-      setDiagnosisCategory(diagnosis.diagnosisCategory ?? "");
-      setDiagnosisType(diagnosis.diagnosisType ?? "");
-      setIcdCode(diagnosis.icdCode ?? "");
-      setIcdVersion(diagnosis.icdVersion ?? "");
-      setShortName(diagnosis.shortName ?? "");
-      setDescription(diagnosis.description ?? "");
-    } else {
-      setDiagnosisName("");
-      setDiagnosisCode("");
-      setDiagnosisCategory("");
-      setDiagnosisType("");
-      setIcdCode("");
-      setIcdVersion("");
-      setShortName("");
-      setDescription("");
-    }
+    if (!hasValidationErrors(errors)) return;
 
+    return scrollToFirstInvalidField(formRef.current);
+  }, [errors]);
+
+  useEffect(() => {
+    setDiagnosisName(diagnosis?.diagnosisName ?? "");
+    setDiagnosisCode(diagnosis?.diagnosisCode ?? "");
+    setDiagnosisCategory(diagnosis?.diagnosisCategory ?? "");
+    setDiagnosisType(diagnosis?.diagnosisType ?? "");
+    setIcdCode(diagnosis?.icdCode ?? "");
+    setIcdVersion(diagnosis?.icdVersion ?? "");
+    setShortName(diagnosis?.shortName ?? "");
+    setDescription(diagnosis?.description ?? "");
     setErrors({});
   }, [diagnosis]);
 
@@ -132,7 +147,7 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
     const trimmedCode = diagnosisCode.trim();
 
     if (!trimmedName) {
-      newErrors.diagnosisName = "Diagnosis name is required.";
+      newErrors.diagnosisName = "Please enter the diagnosis name.";
     } else if (trimmedName.length < 2) {
       newErrors.diagnosisName = "Diagnosis name must be at least 2 characters.";
     } else if (trimmedName.length > 150) {
@@ -140,7 +155,7 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
     }
 
     if (!trimmedCode) {
-      newErrors.diagnosisCode = "Diagnosis code is required.";
+      newErrors.diagnosisCode = "Please enter the diagnosis code.";
     } else if (trimmedCode.length < 2) {
       newErrors.diagnosisCode = "Diagnosis code must be at least 2 characters.";
     } else if (trimmedCode.length > 30) {
@@ -179,13 +194,11 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!isDirty) {
-      return;
-    }
+    // Validate BEFORE checking dirty state.
+    // This allows a completely empty Add form to show required errors.
+    if (!validateForm()) return;
 
-    if (!validateForm()) {
-      return;
-    }
+    if (isEditMode && !isDirty) return;
 
     setSaving(true);
 
@@ -203,7 +216,6 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
         };
 
         await updateDiagnosis(diagnosis._id, updateData);
-
         toast.success("Diagnosis updated successfully.");
       } else {
         const createData: CreateDiagnosisRequest = {
@@ -218,7 +230,6 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
         };
 
         await createDiagnosis(createData);
-
         toast.success("Diagnosis created successfully.");
       }
 
@@ -228,26 +239,19 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
 
       if (typeof error === "object" && error !== null && "response" in error) {
         const response = (
-          error as {
-            response?: {
-              status?: number;
-            };
-          }
+          error as { response?: { status?: number } }
         ).response;
 
         if (response?.status === 409) {
           toast.error("Diagnosis code already exists in this hospital.");
-
           setErrors({
             diagnosisCode: "This diagnosis code already exists.",
           });
-
           return;
         }
 
         if (response?.status === 403) {
           toast.error("You do not have permission to manage diagnoses.");
-
           return;
         }
 
@@ -263,163 +267,239 @@ export function DiagnosisForm({ diagnosis, onSuccess, onCancel }: DiagnosisFormP
     }
   };
 
+  const updateField = <K extends keyof FormErrors>(
+    field: K,
+    setter: (value: string) => void,
+    value: string,
+  ) => {
+    setter(value);
+    setErrors((previous) => ({
+      ...previous,
+      [field]: undefined,
+    }));
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <div className="space-y-2">
-          <label htmlFor="diagnosisName" className="text-sm font-medium">
-            Diagnosis Name <span className="text-destructive">*</span>
-          </label>
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      noValidate
+    >
+      {/* SCROLLABLE FORM BODY */}
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* DIAGNOSIS NAME */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label htmlFor="diagnosisName" className="text-sm font-medium">
+              Diagnosis Name <span className="text-destructive">*</span>
+            </label>
 
-          <Input
-            id="diagnosisName"
-            value={diagnosisName}
-            onChange={(event) => setDiagnosisName(event.target.value)}
-            placeholder="Enter diagnosis name"
-            disabled={saving}
-          />
+            <Input
+              id="diagnosisName"
+              value={diagnosisName}
+              onChange={(event) =>
+                updateField("diagnosisName", setDiagnosisName, event.target.value)
+              }
+              placeholder="Enter diagnosis name"
+              disabled={saving}
+              required
+              aria-invalid={Boolean(errors.diagnosisName)}
+              aria-describedby={errors.diagnosisName ? "diagnosisName-error" : undefined}
+              className="mt-2"
+            />
 
-          {errors.diagnosisName && (
-            <p className="text-sm text-destructive">{errors.diagnosisName}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="diagnosisCode" className="text-sm font-medium">
-            Diagnosis Code <span className="text-destructive">*</span>
-          </label>
-
-          <Input
-            id="diagnosisCode"
-            value={diagnosisCode}
-            onChange={(event) => setDiagnosisCode(event.target.value.toUpperCase())}
-            placeholder="Enter diagnosis code"
-            disabled={saving}
-          />
-
-          {errors.diagnosisCode && (
-            <p className="text-sm text-destructive">{errors.diagnosisCode}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="diagnosisCategory" className="text-sm font-medium">
-            Diagnosis Category
-          </label>
-
-          <Input
-            id="diagnosisCategory"
-            value={diagnosisCategory}
-            onChange={(event) => setDiagnosisCategory(event.target.value)}
-            placeholder="e.g. Infectious Disease"
-            disabled={saving}
-          />
-
-          {errors.diagnosisCategory && (
-            <p className="text-sm text-destructive">{errors.diagnosisCategory}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="diagnosisType" className="text-sm font-medium">
-            Diagnosis Type
-          </label>
-
-          <Input
-            id="diagnosisType"
-            value={diagnosisType}
-            onChange={(event) => setDiagnosisType(event.target.value)}
-            placeholder="e.g. Clinical"
-            disabled={saving}
-          />
-
-          {errors.diagnosisType && (
-            <p className="text-sm text-destructive">{errors.diagnosisType}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="icdCode" className="text-sm font-medium">
-            ICD Code
-          </label>
-
-          <Input
-            id="icdCode"
-            value={icdCode}
-            onChange={(event) => setIcdCode(event.target.value.toUpperCase())}
-            placeholder="Enter ICD code"
-            disabled={saving}
-          />
-
-          {errors.icdCode && <p className="text-sm text-destructive">{errors.icdCode}</p>}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="icdVersion" className="text-sm font-medium">
-            ICD Version
-          </label>
-
-          <Input
-            id="icdVersion"
-            value={icdVersion}
-            onChange={(event) => setIcdVersion(event.target.value)}
-            placeholder="e.g. ICD-10"
-            disabled={saving}
-          />
-
-          {errors.icdVersion && <p className="text-sm text-destructive">{errors.icdVersion}</p>}
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <label htmlFor="shortName" className="text-sm font-medium">
-            Short Name
-          </label>
-
-          <Input
-            id="shortName"
-            value={shortName}
-            onChange={(event) => setShortName(event.target.value)}
-            placeholder="Enter short name"
-            disabled={saving}
-          />
-
-          {errors.shortName && <p className="text-sm text-destructive">{errors.shortName}</p>}
-        </div>
-
-        <div className="space-y-2 md:col-span-2">
-          <label htmlFor="description" className="text-sm font-medium">
-            Description
-          </label>
-
-          <Textarea
-            id="description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Enter diagnosis description"
-            rows={4}
-            maxLength={500}
-            disabled={saving}
-          />
-
-          <div className="flex justify-end">
-            <span className="text-xs text-muted-foreground">{description.length}/500</span>
+            {errors.diagnosisName && (
+              <p id="diagnosisName-error" className="mt-1 text-sm text-destructive">
+                {errors.diagnosisName}
+              </p>
+            )}
           </div>
 
-          {errors.description && <p className="text-sm text-destructive">{errors.description}</p>}
+          {/* DIAGNOSIS CODE */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label htmlFor="diagnosisCode" className="text-sm font-medium">
+              Diagnosis Code <span className="text-destructive">*</span>
+            </label>
+
+            <Input
+              id="diagnosisCode"
+              value={diagnosisCode}
+              onChange={(event) =>
+                updateField(
+                  "diagnosisCode",
+                  setDiagnosisCode,
+                  event.target.value.toUpperCase(),
+                )
+              }
+              placeholder="Enter diagnosis code"
+              disabled={saving}
+              required
+              aria-invalid={Boolean(errors.diagnosisCode)}
+              aria-describedby={errors.diagnosisCode ? "diagnosisCode-error" : undefined}
+              className="mt-2"
+            />
+
+            {errors.diagnosisCode && (
+              <p id="diagnosisCode-error" className="mt-1 text-sm text-destructive">
+                {errors.diagnosisCode}
+              </p>
+            )}
+          </div>
+
+          {/* CATEGORY */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label className="text-sm font-medium">Diagnosis Category</label>
+
+            <div className="mt-2">
+              <SearchableSelect
+                value={diagnosisCategory}
+                onValueChange={(value) =>
+                  updateField("diagnosisCategory", setDiagnosisCategory, value)
+                }
+                options={categoryOptions}
+                placeholder="Select category"
+                searchPlaceholder="Search diagnosis categories..."
+                emptyMessage="No diagnosis categories found."
+                disabled={saving}
+              />
+            </div>
+
+            {errors.diagnosisCategory && (
+              <p className="mt-1 text-sm text-destructive">{errors.diagnosisCategory}</p>
+            )}
+          </div>
+
+          {/* TYPE */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label className="text-sm font-medium">Diagnosis Type</label>
+
+            <div className="mt-2">
+              <SearchableSelect
+                value={diagnosisType}
+                onValueChange={(value) =>
+                  updateField("diagnosisType", setDiagnosisType, value)
+                }
+                options={typeOptions}
+                placeholder="Select type"
+                searchPlaceholder="Search diagnosis types..."
+                emptyMessage="No diagnosis types found."
+                disabled={saving}
+              />
+            </div>
+
+            {errors.diagnosisType && (
+              <p className="mt-1 text-sm text-destructive">{errors.diagnosisType}</p>
+            )}
+          </div>
+
+          {/* ICD CODE */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label htmlFor="icdCode" className="text-sm font-medium">
+              ICD Code
+            </label>
+
+            <Input
+              id="icdCode"
+              value={icdCode}
+              onChange={(event) =>
+                updateField("icdCode", setIcdCode, event.target.value.toUpperCase())
+              }
+              placeholder="Enter ICD code"
+              disabled={saving}
+              className="mt-2"
+            />
+
+            {errors.icdCode && (
+              <p className="mt-1 text-sm text-destructive">{errors.icdCode}</p>
+            )}
+          </div>
+
+          {/* ICD VERSION */}
+          <div className={FORM_FIELD_WRAPPER}>
+            <label htmlFor="icdVersion" className="text-sm font-medium">
+              ICD Version
+            </label>
+
+            <Input
+              id="icdVersion"
+              value={icdVersion}
+              onChange={(event) =>
+                updateField("icdVersion", setIcdVersion, event.target.value)
+              }
+              placeholder="e.g. ICD-10"
+              disabled={saving}
+              className="mt-2"
+            />
+
+            {errors.icdVersion && (
+              <p className="mt-1 text-sm text-destructive">{errors.icdVersion}</p>
+            )}
+          </div>
+
+          {/* SHORT NAME */}
+          <div className={`${FORM_FIELD_WRAPPER} sm:col-span-2`}>
+            <label htmlFor="shortName" className="text-sm font-medium">
+              Short Name
+            </label>
+
+            <Input
+              id="shortName"
+              value={shortName}
+              onChange={(event) =>
+                updateField("shortName", setShortName, event.target.value)
+              }
+              placeholder="Enter short name"
+              disabled={saving}
+              className="mt-2"
+            />
+
+            {errors.shortName && (
+              <p className="mt-1 text-sm text-destructive">{errors.shortName}</p>
+            )}
+          </div>
+
+          {/* DESCRIPTION */}
+          <div className={`${FORM_FIELD_WRAPPER} sm:col-span-2`}>
+            <label htmlFor="description" className="text-sm font-medium">
+              Description
+            </label>
+
+            <Textarea
+              id="description"
+              value={description}
+              onChange={(event) =>
+                updateField("description", setDescription, event.target.value)
+              }
+              placeholder="Enter diagnosis description"
+              rows={4}
+              maxLength={500}
+              disabled={saving}
+              className={`mt-2 min-h-[110px] ${FORM_TEXTAREA}`}
+            />
+
+            <div className="mt-1 flex justify-end">
+              <span className="text-xs text-muted-foreground">
+                {description.length}/500
+              </span>
+            </div>
+
+            {errors.description && (
+              <p className="mt-1 text-sm text-destructive">{errors.description}</p>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-3 border-t pt-5">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-
-        <Button type="submit" disabled={saving || !isDirty}>
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-
-          {isEditMode ? "Update Diagnosis" : "Save Diagnosis"}
-        </Button>
-      </div>
+      {/* FIXED FORM FOOTER */}
+      <FormActions
+        isEditMode={isEditMode}
+        isDirty={isDirty}
+        saving={saving}
+        onCancel={onCancel}
+        submitLabel="Save Diagnosis"
+        editLabel="Update Diagnosis"
+      />
     </form>
   );
 }

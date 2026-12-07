@@ -20,13 +20,7 @@ import { toast } from "sonner";
 import { PageContainer } from "@/components/common/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
 import { DataTableSkeleton } from "@/components/common/DataTable/DataTableSkeleton";
 import {
   Dialog,
@@ -36,6 +30,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  SearchableSelect,
+  type SearchableOption,
+} from "@/components/common/forms/SearchableSelect";
+
+import { FORM_TEXT_DISPLAY } from "@/components/common/forms/form.styles";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -132,10 +132,10 @@ function StatusBadge({ status }: { status: DiagnosisStatus }) {
 
 function DetailItem({ label, value }: { label: string; value?: string | number | null }) {
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
 
-      <p className="text-sm font-medium">
+      <p className="min-w-0 max-w-full break-all text-sm font-medium">
         {value === null || value === undefined || value === "" ? "-" : value}
       </p>
     </div>
@@ -224,7 +224,33 @@ export default function DiagnosisPage() {
       ),
     ).sort((a, b) => a.localeCompare(b));
   }, [diagnoses]);
+  const categoryOptions: SearchableOption[] = useMemo(
+    () => [
+      { value: "ALL", label: "All Categories" },
+      ...categories.map((category) => ({
+        value: category,
+        label: category,
+      })),
+    ],
+    [categories],
+  );
 
+  const typeOptions: SearchableOption[] = useMemo(
+    () => [
+      { value: "ALL", label: "All Types" },
+      ...types.map((type) => ({
+        value: type,
+        label: type,
+      })),
+    ],
+    [types],
+  );
+
+  const statusOptions: SearchableOption[] = [
+    { value: "ALL", label: "All Status" },
+    { value: "ACTIVE", label: "Active" },
+    { value: "INACTIVE", label: "Inactive" },
+  ];
   const filteredDiagnoses = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
@@ -706,11 +732,11 @@ export default function DiagnosisPage() {
   return (
     <PageContainer>
       {loading && filteredDiagnoses.length === 0 ? (
-        <DataTableSkeleton rows={8} columns={9} statCards={4} showHeader showToolbar />
+        <DataTableSkeleton rows={8} columns={10} statCards={4} showHeader showToolbar />
       ) : (
         <div className="print-area space-y-6">
           {/* PAGE HEADER */}
-         <div className="print-hide flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="print-hide flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Stethoscope className="h-5 w-5" />
@@ -719,7 +745,7 @@ export default function DiagnosisPage() {
               <div>
                 <h1 className="text-2xl font-semibold tracking-tight">Diagnosis Management</h1>
 
-                <p className="text-sm text-muted-foreground">
+                <p className="max-w-xl text-sm text-muted-foreground">
                   Manage diagnosis master data and clinical classification.
                 </p>
               </div>
@@ -727,7 +753,7 @@ export default function DiagnosisPage() {
           </div>
 
           {/* KPI CARDS */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <KpiCard
               title="Total Diagnoses"
               value={totalDiagnoses}
@@ -777,7 +803,7 @@ export default function DiagnosisPage() {
                 </p>
               </div>
 
-              <div className="print-hide flex flex-wrap items-center gap-2">
+              <div className="print-hide flex w-full flex-wrap items-center gap-2 lg:w-auto">
                 {selectedDiagnosisIds.length > 0 && (
                   <Button
                     type="button"
@@ -823,7 +849,7 @@ export default function DiagnosisPage() {
               </div>
             </div>
             {/* FILTER BAR */}
-            <div className="print-hide border-b border-slate-200 px-5 py-4">
+            <div className="print-hide border-b border-slate-200 px-3 py-4 sm:px-5">
               <div className=" flex flex-col gap-3 lg:flex-row lg:items-center">
                 {/* SEARCH */}
                 <SearchInput
@@ -885,17 +911,14 @@ export default function DiagnosisPage() {
                       <label className="text-sm font-medium">Status</label>
 
                       <div className="flex items-center gap-2">
-                        <Select value={statusFilter} onValueChange={setStatusFilter}>
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Status</SelectItem>
-                            <SelectItem value="ACTIVE">Active</SelectItem>
-                            <SelectItem value="INACTIVE">Inactive</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                          value={statusFilter}
+                          onValueChange={setStatusFilter}
+                          options={statusOptions}
+                          placeholder="All Status"
+                          searchPlaceholder="Search status..."
+                          disabled={loading}
+                        />
 
                         {statusFilter !== "ALL" && (
                           <Button
@@ -918,21 +941,14 @@ export default function DiagnosisPage() {
                       <label className="text-sm font-medium">Category</label>
 
                       <div className="flex items-center gap-2">
-                        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Categories</SelectItem>
-
-                            {categories.map((category) => (
-                              <SelectItem key={category} value={category}>
-                                {category}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                          value={categoryFilter}
+                          onValueChange={setCategoryFilter}
+                          options={categoryOptions}
+                          placeholder="All Categories"
+                          searchPlaceholder="Search categories..."
+                          disabled={loading}
+                        />
 
                         {categoryFilter !== "ALL" && (
                           <Button
@@ -955,21 +971,14 @@ export default function DiagnosisPage() {
                       <label className="text-sm font-medium">Type</label>
 
                       <div className="flex items-center gap-2">
-                        <Select value={typeFilter} onValueChange={setTypeFilter}>
-                          <SelectTrigger className="flex-1">
-                            <SelectValue />
-                          </SelectTrigger>
-
-                          <SelectContent>
-                            <SelectItem value="ALL">All Types</SelectItem>
-
-                            {types.map((type) => (
-                              <SelectItem key={type} value={type}>
-                                {type}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SearchableSelect
+                          value={typeFilter}
+                          onValueChange={setTypeFilter}
+                          options={typeOptions}
+                          placeholder="All Types"
+                          searchPlaceholder="Search types..."
+                          disabled={loading}
+                        />
 
                         {typeFilter !== "ALL" && (
                           <Button
@@ -1048,7 +1057,7 @@ export default function DiagnosisPage() {
             </div>
 
             {/* TABLE */}
-            <div className="px-5">
+            <div className="min-w-0 px-2 sm:px-5">
               {/* SELECT ALL */}
               {!loading && paginatedDiagnoses.length > 0 && (
                 <div className="print-hide flex items-center gap-2 border-t border-slate-200 px-5 py-3">
@@ -1126,17 +1135,34 @@ export default function DiagnosisPage() {
                 ? "Update the diagnosis master record."
                 : "Enter the diagnosis details to create a new master record."
             }
+            scrollable
+            className="min-w-0"
           >
             <DiagnosisForm
               diagnosis={editingDiagnosis}
               onSuccess={() => void handleFormSuccess()}
               onCancel={handleFormCancel}
+              categoryOptions={categoryOptions.filter((option) => option.value !== "ALL")}
+              typeOptions={typeOptions.filter((option) => option.value !== "ALL")}
             />
           </FormDialog>
 
           {/* VIEW DETAILS */}
           <Dialog open={detailsDialogOpen} onOpenChange={setDetailsDialogOpen}>
-            <DialogContent className="max-w-3xl">
+            <DialogContent
+              className="
+    w-[calc(100%-1rem)]
+    min-w-0
+    max-w-3xl
+    max-h-[90dvh]
+    overflow-x-hidden
+    overflow-y-auto
+    rounded-xl
+    p-4
+    sm:w-[calc(100%-2rem)]
+    sm:p-6
+  "
+            >
               <DialogHeader>
                 <DialogTitle>Diagnosis Details</DialogTitle>
 
@@ -1167,7 +1193,7 @@ export default function DiagnosisPage() {
                     <StatusBadge status={selectedDiagnosis.status} />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     <DetailItem label="Diagnosis Name" value={selectedDiagnosis.diagnosisName} />
 
                     <DetailItem label="Diagnosis Code" value={selectedDiagnosis.diagnosisCode} />
@@ -1198,7 +1224,17 @@ export default function DiagnosisPage() {
                       Description
                     </p>
 
-                    <p className="mt-2 text-sm leading-6">
+                    <p
+                      className="
+    mt-2
+    min-w-0
+    max-w-full
+    whitespace-pre-wrap
+    break-all
+    text-sm
+    leading-6
+  "
+                    >
                       {selectedDiagnosis.description || "No description provided."}
                     </p>
                   </div>
