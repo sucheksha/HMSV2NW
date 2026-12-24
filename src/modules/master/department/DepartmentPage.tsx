@@ -18,6 +18,7 @@ import {
   ToggleLeft,
   UserRound,
   Users,
+  FileDown,
   X,
 } from "lucide-react";
 
@@ -29,7 +30,7 @@ import {
   getDepartmentById,
   updateDepartment,
 } from "./department.service";
-
+import { downloadTablePDF } from "@/components/common/pdfExport";
 import type { Department } from "./department.types";
 import { FormDialog } from "@/components/common/FormDialog";
 import DepartmentForm from "./DepartmentForm";
@@ -77,6 +78,53 @@ export default function DepartmentPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editDepartment, setEditDepartment] = useState<Department | null>(null);
 
+  //pdf
+  const handleExportPDF = () => {
+    if (filteredDepartments.length === 0) {
+      toast.error("No departments available to export.");
+      return;
+    }
+
+    try {
+      downloadTablePDF<Department>({
+        title: "Department Report",
+        fileName: "department-report",
+        orientation: "landscape",
+        rows: filteredDepartments,
+        columns: [
+          {
+            header: "Department Name",
+            value: (department) => department.departmentName,
+          },
+          {
+            header: "Department Code",
+            value: (department) => department.departmentCode,
+          },
+          {
+            header: "Department Head",
+            value: (department) => department.departmentHead,
+          },
+          {
+            header: "Number of Staff",
+            value: (department) => department.staffCount,
+          },
+          {
+            header: "Floor Number",
+            value: (department) => department.floor,
+          },
+          {
+            header: "Room Number",
+            value: (department) => department.roomNumber,
+          },
+        ],
+      });
+
+      toast.success("Department PDF exported successfully.");
+    } catch (error) {
+      console.error("Failed to export department PDF:", error);
+      toast.error("Unable to export department PDF. Please try again.");
+    }
+  };
   // =========================================================
   // VIEW DETAILS
   // =========================================================
@@ -831,6 +879,16 @@ export default function DepartmentPage() {
             <Button
               type="button"
               variant="outline"
+              onClick={handleExportPDF}
+              disabled={loading || filteredDepartments.length === 0}
+              className="gap-2"
+            >
+              <FileDown className="h-4 w-4" />
+              Export PDF
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
               onClick={handleStartSelection}
               disabled={selectionMode || deleting}
               className="gap-2"
@@ -1206,8 +1264,10 @@ export default function DepartmentPage() {
         <DialogContent
           className="
             w-[calc(100%-2rem)]
-            max-w-md
-            overflow-hidden
+            max-w-2xl
+max-h-[85vh]
+overflow-y-auto
+            
             rounded-2xl
             p-0
           "
@@ -1336,21 +1396,79 @@ export default function DepartmentPage() {
                     </span>
                   </div>
                 </div>
+                {/* DEPARTMENT DETAILS */}
 
-                {/* DATES */}
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold">Department Information</h3>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <DetailItem
-                    icon={CalendarDays}
-                    label="Created"
-                    value={formatDate(selectedDepartment.createdAt)}
-                  />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <DetailItem
+                      icon={Building2}
+                      label="Department Name"
+                      value={selectedDepartment.departmentName || "—"}
+                    />
 
-                  <DetailItem
-                    icon={CalendarDays}
-                    label="Last Updated"
-                    value={formatDate(selectedDepartment.updatedAt)}
-                  />
+                    <DetailItem
+                      icon={Building2}
+                      label="Department Code"
+                      value={selectedDepartment.departmentCode || "—"}
+                    />
+
+                    <DetailItem
+                      icon={Users}
+                      label="Number of Staff"
+                      value={
+                        selectedDepartment.staffCount !== undefined &&
+                        selectedDepartment.staffCount !== null
+                          ? String(selectedDepartment.staffCount)
+                          : "Not specified"
+                      }
+                    />
+
+                    <DetailItem
+                      icon={Building2}
+                      label="Floor"
+                      value={selectedDepartment.floor || "Not specified"}
+                    />
+
+                    <DetailItem
+                      icon={Building2}
+                      label="Room Number"
+                      value={selectedDepartment.roomNumber || "Not specified"}
+                    />
+
+                    <DetailItem
+                      icon={UserRound}
+                      label="Department Head"
+                      value={selectedDepartment.departmentHead || "Not specified"}
+                    />
+                  </div>
+
+                  {/* DESCRIPTION */}
+
+                  <div className="rounded-xl border bg-muted/20 p-4">
+                    <p className="text-xs font-medium text-muted-foreground">Description</p>
+
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">
+                      {selectedDepartment.description || "No description provided."}
+                    </p>
+                  </div>
+
+                  {/* DATES */}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <DetailItem
+                      icon={CalendarDays}
+                      label="Created"
+                      value={formatDate(selectedDepartment.createdAt)}
+                    />
+
+                    <DetailItem
+                      icon={CalendarDays}
+                      label="Last Updated"
+                      value={formatDate(selectedDepartment.updatedAt)}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1849,14 +1967,14 @@ function DetailItem({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border bg-muted/20 p-3">
+    <div className="min-w-0 rounded-xl border bg-muted/20 p-3">
       <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 
         <span className="text-xs text-muted-foreground">{label}</span>
       </div>
 
-      <p className="mt-1 text-sm font-medium">{value}</p>
+      <p className="mt-2 break-words text-sm font-medium [overflow-wrap:anywhere]">{value}</p>
     </div>
   );
 }

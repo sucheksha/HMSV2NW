@@ -1,19 +1,42 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+
 import { createDepartment, updateDepartment } from "./department.service";
 import type { Department } from "./department.types";
-import { Button } from "@/components/ui/button";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
 import { useFormDirty } from "@/hooks/useFormDirty";
+
+import { FormActions } from "@/components/common/forms/FormActions";
+import {
+  FORM_CONTENT,
+  FORM_FIELD_WRAPPER,
+  FORM_INPUT,
+  FORM_TEXTAREA,
+} from "@/components/common/forms/form.styles";
+import {
+  hasValidationErrors,
+  scrollToFirstInvalidField,
+} from "@/components/common/forms/form.utils";
 
 interface DepartmentFormProps {
   department?: Department | null;
   onSuccess: () => void;
   onCancel: () => void;
 }
+
+type DepartmentFieldErrors = {
+  departmentName?: string;
+  departmentCode?: string;
+  staffCount?: string;
+};
+
 export default function DepartmentForm({ department, onSuccess, onCancel }: DepartmentFormProps) {
   const isEditMode = !!department;
+  const formRef = useRef<HTMLFormElement>(null);
+
   const [departmentName, setDepartmentName] = useState("");
   const [departmentCode, setDepartmentCode] = useState("");
   const [staffCount, setStaffCount] = useState("");
@@ -21,14 +44,12 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
   const [roomNumber, setRoomNumber] = useState("");
   const [departmentHead, setDepartmentHead] = useState("");
   const [description, setDescription] = useState("");
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<{
-    departmentName?: string;
-    departmentCode?: string;
-    staffCount?: string;
-  }>({});
-  // Load existing department when editing
+  const [fieldErrors, setFieldErrors] = useState<DepartmentFieldErrors>({});
+
+  // Load existing department when editing, or clear fields when adding.
   useEffect(() => {
     if (department) {
       setDepartmentName(department.departmentName || "");
@@ -43,7 +64,6 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
       setDepartmentHead(department.departmentHead || "");
       setDescription(department.description || "");
     } else {
-      // Clear form for Add
       setDepartmentName("");
       setDepartmentCode("");
       setStaffCount("");
@@ -56,7 +76,8 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
     setError("");
     setFieldErrors({});
   }, [department]);
-  // Initial form values
+
+  // Initial form values.
   const initialFormData = {
     departmentName: department?.departmentName ?? "",
     departmentCode: department?.departmentCode ?? "",
@@ -69,7 +90,8 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
     departmentHead: department?.departmentHead ?? "",
     description: department?.description ?? "",
   };
-  // Current form values
+
+  // Current form values.
   const currentFormData = {
     departmentName,
     departmentCode,
@@ -79,12 +101,16 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
     departmentHead,
     description,
   };
+
   const isDirty = useFormDirty(initialFormData, currentFormData);
-  // Performs the actual create/update operation.This is kept separate from handleSubmit so that the Retry button can call the operation again.
+
+  // Performs the actual create/update operation.
+  // Kept separate so the network-error Retry action can reuse it.
   const saveDepartment = async () => {
     try {
       setSaving(true);
       setError("");
+
       const data = {
         departmentName: departmentName.trim(),
         departmentCode: departmentCode.trim(),
@@ -108,13 +134,17 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
       onSuccess();
     } catch (error: any) {
       console.error("Failed to save department:", error);
+
       const status = error?.response?.status;
       const backendMessage = error?.response?.data?.message;
-      // Network error
+
+      // Network error.
       if (!error?.response) {
         const message =
           "Unable to connect to the server. Please check your network connection and try again.";
+
         setError(message);
+
         toast.error("Unable to connect to the server.", {
           description: "Please check your network connection and try again.",
           action: {
@@ -124,36 +154,57 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
             },
           },
         });
+
         return;
       }
-      // Permission error
+
+      // Permission error.
       if (status === 403) {
         const message = backendMessage || "You don't have permission to perform this action.";
+
         setError(message);
         toast.error(message);
         return;
       }
-      // Validation / bad request
+
+      // Validation / bad request.
       if (status === 400 || status === 422) {
         const message = backendMessage || "Please correct the highlighted fields.";
+
         setError(message);
         toast.error(message);
         return;
       }
-      // Conflict - duplicate department code
+
+      // Conflict - duplicate department name or code.
       if (status === 409) {
-        const message = backendMessage || "Department code already exists in this hospital.";
+        const message = backendMessage || "Department name or code already exists.";
 
-        setError(message);
+        const normalizedMessage = message.toLowerCase();
 
-        setFieldErrors((current) => ({
-          ...current,
-          departmentCode: message,
-        }));
+        if (normalizedMessage.includes("name")) {
+          setFieldErrors((current) => ({
+            ...current,
+            departmentName: message,
+            departmentCode: undefined,
+          }));
+          setError("");
+        } else if (normalizedMessage.includes("code")) {
+          setFieldErrors((current) => ({
+            ...current,
+            departmentCode: message,
+            departmentName: undefined,
+          }));
+          setError("");
+        } else {
+          setError(message);
+          toast.error(message);
+        }
 
         return;
       }
-      // Other backend/server errors
+
+      // Other backend/server errors.
       const message = backendMessage || "Could not save the department. Please try again.";
 
       setError(message);
@@ -168,50 +219,57 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
       setSaving(false);
     }
   };
-  // Handles form submission.
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+
+  // Handles form submission and field validation.
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
-    // Prevent unnecessary update/create when nothing changed
+
+    // Prevent unnecessary updates when nothing has changed.
     if (!isDirty) {
       return;
     }
-    const errors: {
-      departmentName?: string;
-      departmentCode?: string;
-      staffCount?: string;
-    } = {};
-    // Department Name
+
+    const errors: DepartmentFieldErrors = {};
+
     if (!departmentName.trim()) {
       errors.departmentName = "Department name is required.";
     }
-    // Department Code
+
     if (!departmentCode.trim()) {
       errors.departmentCode = "Department code is required.";
     }
-    // Staff Count
+
     if (staffCount && Number(staffCount) < 0) {
       errors.staffCount = "Number of staff cannot be negative.";
     }
+
     setFieldErrors(errors);
-    // Stop submission if validation failed
-    if (Object.keys(errors).length > 0) {
+
+    // Scroll to the first invalid field if validation fails.
+    if (hasValidationErrors(errors)) {
+      scrollToFirstInvalidField(formRef.current);
       return;
     }
+
     await saveDepartment();
   };
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* NAME */}
-      <div className="space-y-1.5">
+    <form ref={formRef} onSubmit={handleSubmit} className={`space-y-5 ${FORM_CONTENT}`} noValidate>
+      
+      {/* DEPARTMENT NAME */}
+      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
         <Label htmlFor="departmentName">
           Department Name <span className="text-red-500">*</span>
         </Label>
+
         <Input
           id="departmentName"
           value={departmentName}
           onChange={(event) => {
             setDepartmentName(event.target.value);
+            setError("");
 
             if (fieldErrors.departmentName) {
               setFieldErrors((current) => ({
@@ -224,19 +282,24 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
           disabled={saving}
           aria-invalid={!!fieldErrors.departmentName}
           aria-describedby={fieldErrors.departmentName ? "departmentName-error" : undefined}
-          className={fieldErrors.departmentName ? "border-red-500 focus-visible:ring-red-500" : ""}
+          className={`${FORM_INPUT} ${
+            fieldErrors.departmentName ? "border-red-500 focus-visible:ring-red-500" : ""
+          }`}
         />
+
         {fieldErrors.departmentName && (
           <p id="departmentName-error" className="text-xs font-medium text-red-600">
             {fieldErrors.departmentName}
           </p>
         )}
       </div>
-      {/* CODE */}
-      <div className="space-y-1.5">
+
+      {/* DEPARTMENT CODE */}
+      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
         <Label htmlFor="departmentCode">
           Department Code <span className="text-red-500">*</span>
         </Label>
+
         <Input
           id="departmentCode"
           value={departmentCode}
@@ -255,19 +318,24 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
           disabled={saving}
           aria-invalid={!!fieldErrors.departmentCode}
           aria-describedby={fieldErrors.departmentCode ? "departmentCode-error" : undefined}
-          className={fieldErrors.departmentCode ? "border-red-500 focus-visible:ring-red-500" : ""}
+          className={`${FORM_INPUT} ${
+            fieldErrors.departmentCode ? "border-red-500 focus-visible:ring-red-500" : ""
+          }`}
         />
+
         {fieldErrors.departmentCode && (
           <p id="departmentCode-error" className="text-xs font-medium text-red-600">
             {fieldErrors.departmentCode}
           </p>
         )}
       </div>
+
       {/* STAFF COUNT */}
-      <div className="space-y-1.5">
+      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
         <Label htmlFor="staffCount">
           Number of Staff <span className="text-muted-foreground">(Optional)</span>
         </Label>
+
         <Input
           id="staffCount"
           type="number"
@@ -287,59 +355,73 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
           disabled={saving}
           aria-invalid={!!fieldErrors.staffCount}
           aria-describedby={fieldErrors.staffCount ? "staffCount-error" : undefined}
-          className={fieldErrors.staffCount ? "border-red-500 focus-visible:ring-red-500" : ""}
+          className={`${FORM_INPUT} ${
+            fieldErrors.staffCount ? "border-red-500 focus-visible:ring-red-500" : ""
+          }`}
         />
+
         {fieldErrors.staffCount && (
           <p id="staffCount-error" className="text-xs font-medium text-red-600">
             {fieldErrors.staffCount}
           </p>
         )}
       </div>
-      {/* FLOOR + ROOM */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
+
+      {/* FLOOR + ROOM NUMBER */}
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${FORM_CONTENT}`}>
+        <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
           <Label htmlFor="floor">
             Floor <span className="text-muted-foreground">(Optional)</span>
           </Label>
+
           <Input
             id="floor"
             value={floor}
             onChange={(event) => setFloor(event.target.value)}
             placeholder="e.g. 2nd Floor"
             disabled={saving}
+            className={FORM_INPUT}
           />
         </div>
-        <div className="space-y-1.5">
+
+        <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
           <Label htmlFor="roomNumber">
             Room Number <span className="text-muted-foreground">(Optional)</span>
           </Label>
+
           <Input
             id="roomNumber"
             value={roomNumber}
             onChange={(event) => setRoomNumber(event.target.value)}
             placeholder="e.g. 204"
             disabled={saving}
+            className={FORM_INPUT}
           />
         </div>
       </div>
+
       {/* DEPARTMENT HEAD */}
-      <div className="space-y-1.5">
+      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
         <Label htmlFor="departmentHead">
           Department Head <span className="text-muted-foreground">(Optional)</span>
         </Label>
+
         <Input
           id="departmentHead"
           value={departmentHead}
           onChange={(event) => setDepartmentHead(event.target.value)}
           placeholder="e.g. Dr. Ravi Kumar"
           disabled={saving}
+          className={FORM_INPUT}
         />
       </div>
+
       {/* DESCRIPTION */}
-      <div className="space-y-1.5">
+      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
         <Label htmlFor="description">
           Description <span className="text-muted-foreground">(Optional)</span>
         </Label>
+
         <textarea
           id="description"
           value={description}
@@ -347,46 +429,29 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
           placeholder="Brief description of this department..."
           disabled={saving}
           rows={4}
-          className="
-            flex w-full rounded-md border
-            border-input bg-background px-3 py-2
-            text-sm shadow-sm
-            placeholder:text-muted-foreground
-            focus-visible:outline-none
-            focus-visible:ring-1
-            focus-visible:ring-ring
-            disabled:cursor-not-allowed
-            disabled:opacity-50
-            resize-none
-          "
+          className={`${FORM_TEXTAREA} rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50`}
         />
       </div>
-      {/* ERROR */}
+
+      {/* GENERAL ERROR */}
       {error && (
         <div
-          className="
-            rounded-lg border border-red-200
-            bg-red-50 px-3 py-2
-            text-sm text-red-700
-          "
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
         >
           {error}
         </div>
       )}
-      {/* ACTIONS */}
-      <div
-        className="
-          flex justify-end gap-2
-          border-t pt-4
-        "
-      >
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={saving || !isDirty}>
-          {saving ? "Saving..." : isEditMode ? "Update Department" : "Save Department"}
-        </Button>
-      </div>
+
+      {/* COMMON FORM ACTIONS */}
+      <FormActions
+        isEditMode={isEditMode}
+        isDirty={isDirty}
+        saving={saving}
+        onCancel={onCancel}
+        submitLabel="Save Department"
+        editLabel="Update Department"
+      />
     </form>
   );
 }
