@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-import { createDistrict, getStates, updateDistrict } from "./location.service";
+import { createDistrict, getAllStates, updateDistrict } from "./location.service";
 import type { District, State, DistrictFormValues } from "./location.types";
 
 interface DistrictFormProps {
@@ -50,7 +50,7 @@ export default function DistrictForm({
       setLoadingStates(true);
 
       try {
-        const result = await getStates({ limit: 1000 });
+        const result = await getAllStates();
         if (!cancelled) {
           setStates(result.filter((state) => state.isActive));
         }

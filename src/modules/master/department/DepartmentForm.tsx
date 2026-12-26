@@ -23,7 +23,7 @@ import {
 
 interface DepartmentFormProps {
   department?: Department | null;
-  onSuccess: () => void;
+  onSuccess: (savedDepartment: Department, wasCreated: boolean) => void;
   onCancel: () => void;
 }
 
@@ -124,14 +124,16 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
       if (isEditMode && department) {
         const response = await updateDepartment(department._id, data);
 
-        toast.success(response.message || "Department updated successfully.");
+        toast.success("Department updated successfully.");
+
+        onSuccess(response.data, false);
       } else {
         const response = await createDepartment(data);
 
-        toast.success(response.message || "Department added successfully.");
-      }
+        toast.success("Department created successfully.");
 
-      onSuccess();
+        onSuccess(response.data, true);
+      }
     } catch (error: any) {
       console.error("Failed to save department:", error);
 
@@ -242,8 +244,9 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
 
     if (staffCount && Number(staffCount) < 0) {
       errors.staffCount = "Number of staff cannot be negative.";
+    } else if (staffCount && !Number.isInteger(Number(staffCount))) {
+      errors.staffCount = "Number of staff must be a whole number.";
     }
-
     setFieldErrors(errors);
 
     // Scroll to the first invalid field if validation fails.
@@ -256,193 +259,191 @@ export default function DepartmentForm({ department, onSuccess, onCancel }: Depa
   };
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className={`space-y-5 ${FORM_CONTENT}`} noValidate>
-      
-      {/* DEPARTMENT NAME */}
-      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-        <Label htmlFor="departmentName">
-          Department Name <span className="text-red-500">*</span>
-        </Label>
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className={`flex h-full min-h-0 flex-1 flex-col overflow-hidden ${FORM_CONTENT}`}
+      noValidate
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+        <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* DEPARTMENT NAME */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="departmentName">
+              Department Name <span className="text-red-500">*</span>
+            </Label>
 
-        <Input
-          id="departmentName"
-          value={departmentName}
-          onChange={(event) => {
-            setDepartmentName(event.target.value);
-            setError("");
+            <Input
+              id="departmentName"
+              value={departmentName}
+              onChange={(event) => {
+                setDepartmentName(event.target.value);
+                setError("");
+                setFieldErrors((current) => ({
+                  ...current,
+                  departmentName: undefined,
+                }));
+              }}
+              placeholder="e.g. Cardiology"
+              disabled={saving}
+              aria-invalid={!!fieldErrors.departmentName}
+              aria-describedby={fieldErrors.departmentName ? "departmentName-error" : undefined}
+              className={`${FORM_INPUT} ${
+                fieldErrors.departmentName ? "border-red-500 focus-visible:ring-red-500" : ""
+              }`}
+            />
 
-            if (fieldErrors.departmentName) {
-              setFieldErrors((current) => ({
-                ...current,
-                departmentName: undefined,
-              }));
-            }
-          }}
-          placeholder="e.g. Cardiology"
-          disabled={saving}
-          aria-invalid={!!fieldErrors.departmentName}
-          aria-describedby={fieldErrors.departmentName ? "departmentName-error" : undefined}
-          className={`${FORM_INPUT} ${
-            fieldErrors.departmentName ? "border-red-500 focus-visible:ring-red-500" : ""
-          }`}
-        />
+            {fieldErrors.departmentName && (
+              <p id="departmentName-error" className="text-xs font-medium text-red-600">
+                {fieldErrors.departmentName}
+              </p>
+            )}
+          </div>
 
-        {fieldErrors.departmentName && (
-          <p id="departmentName-error" className="text-xs font-medium text-red-600">
-            {fieldErrors.departmentName}
-          </p>
-        )}
-      </div>
+          {/* DEPARTMENT CODE */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="departmentCode">
+              Department Code <span className="text-red-500">*</span>
+            </Label>
 
-      {/* DEPARTMENT CODE */}
-      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-        <Label htmlFor="departmentCode">
-          Department Code <span className="text-red-500">*</span>
-        </Label>
+            <Input
+              id="departmentCode"
+              value={departmentCode}
+              onChange={(event) => {
+                setDepartmentCode(event.target.value);
+                setError("");
+                setFieldErrors((current) => ({
+                  ...current,
+                  departmentCode: undefined,
+                }));
+              }}
+              placeholder="e.g. CARD"
+              disabled={saving}
+              aria-invalid={!!fieldErrors.departmentCode}
+              aria-describedby={fieldErrors.departmentCode ? "departmentCode-error" : undefined}
+              className={`${FORM_INPUT} ${
+                fieldErrors.departmentCode ? "border-red-500 focus-visible:ring-red-500" : ""
+              }`}
+            />
 
-        <Input
-          id="departmentCode"
-          value={departmentCode}
-          onChange={(event) => {
-            setDepartmentCode(event.target.value);
-            setError("");
+            {fieldErrors.departmentCode && (
+              <p id="departmentCode-error" className="text-xs font-medium text-red-600">
+                {fieldErrors.departmentCode}
+              </p>
+            )}
+          </div>
 
-            if (fieldErrors.departmentCode) {
-              setFieldErrors((current) => ({
-                ...current,
-                departmentCode: undefined,
-              }));
-            }
-          }}
-          placeholder="e.g. CARD"
-          disabled={saving}
-          aria-invalid={!!fieldErrors.departmentCode}
-          aria-describedby={fieldErrors.departmentCode ? "departmentCode-error" : undefined}
-          className={`${FORM_INPUT} ${
-            fieldErrors.departmentCode ? "border-red-500 focus-visible:ring-red-500" : ""
-          }`}
-        />
+          {/* STAFF COUNT */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="staffCount">
+              Number of Staff <span className="text-muted-foreground">(Optional)</span>
+            </Label>
 
-        {fieldErrors.departmentCode && (
-          <p id="departmentCode-error" className="text-xs font-medium text-red-600">
-            {fieldErrors.departmentCode}
-          </p>
-        )}
-      </div>
+            <Input
+              id="staffCount"
+              type="number"
+              min="0"
+              step="1"
+              value={staffCount}
+              onChange={(event) => {
+                setStaffCount(event.target.value);
+                setFieldErrors((current) => ({
+                  ...current,
+                  staffCount: undefined,
+                }));
+              }}
+              placeholder="e.g. 25"
+              disabled={saving}
+              aria-invalid={!!fieldErrors.staffCount}
+              aria-describedby={fieldErrors.staffCount ? "staffCount-error" : undefined}
+              className={`${FORM_INPUT} ${
+                fieldErrors.staffCount ? "border-red-500 focus-visible:ring-red-500" : ""
+              }`}
+            />
 
-      {/* STAFF COUNT */}
-      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-        <Label htmlFor="staffCount">
-          Number of Staff <span className="text-muted-foreground">(Optional)</span>
-        </Label>
+            {fieldErrors.staffCount && (
+              <p id="staffCount-error" className="text-xs font-medium text-red-600">
+                {fieldErrors.staffCount}
+              </p>
+            )}
+          </div>
 
-        <Input
-          id="staffCount"
-          type="number"
-          min="0"
-          value={staffCount}
-          onChange={(event) => {
-            setStaffCount(event.target.value);
+          {/* FLOOR */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="floor">
+              Floor <span className="text-muted-foreground">(Optional)</span>
+            </Label>
 
-            if (fieldErrors.staffCount) {
-              setFieldErrors((current) => ({
-                ...current,
-                staffCount: undefined,
-              }));
-            }
-          }}
-          placeholder="e.g. 25"
-          disabled={saving}
-          aria-invalid={!!fieldErrors.staffCount}
-          aria-describedby={fieldErrors.staffCount ? "staffCount-error" : undefined}
-          className={`${FORM_INPUT} ${
-            fieldErrors.staffCount ? "border-red-500 focus-visible:ring-red-500" : ""
-          }`}
-        />
+            <Input
+              id="floor"
+              value={floor}
+              onChange={(event) => setFloor(event.target.value)}
+              placeholder="e.g. 2nd Floor"
+              disabled={saving}
+              className={FORM_INPUT}
+            />
+          </div>
 
-        {fieldErrors.staffCount && (
-          <p id="staffCount-error" className="text-xs font-medium text-red-600">
-            {fieldErrors.staffCount}
-          </p>
-        )}
-      </div>
+          {/* ROOM NUMBER */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="roomNumber">
+              Room Number <span className="text-muted-foreground">(Optional)</span>
+            </Label>
 
-      {/* FLOOR + ROOM NUMBER */}
-      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${FORM_CONTENT}`}>
-        <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-          <Label htmlFor="floor">
-            Floor <span className="text-muted-foreground">(Optional)</span>
-          </Label>
+            <Input
+              id="roomNumber"
+              value={roomNumber}
+              onChange={(event) => setRoomNumber(event.target.value)}
+              placeholder="e.g. 204"
+              disabled={saving}
+              className={FORM_INPUT}
+            />
+          </div>
 
-          <Input
-            id="floor"
-            value={floor}
-            onChange={(event) => setFloor(event.target.value)}
-            placeholder="e.g. 2nd Floor"
-            disabled={saving}
-            className={FORM_INPUT}
-          />
+          {/* DEPARTMENT HEAD */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
+            <Label htmlFor="departmentHead">
+              Department Head <span className="text-muted-foreground">(Optional)</span>
+            </Label>
+
+            <Input
+              id="departmentHead"
+              value={departmentHead}
+              onChange={(event) => setDepartmentHead(event.target.value)}
+              placeholder="e.g. Dr. Ravi Kumar"
+              disabled={saving}
+              className={FORM_INPUT}
+            />
+          </div>
+
+          {/* DESCRIPTION */}
+          <div className={`${FORM_FIELD_WRAPPER} space-y-1.5 sm:col-span-2`}>
+            <Label htmlFor="description">
+              Description <span className="text-muted-foreground">(Optional)</span>
+            </Label>
+
+            <textarea
+              id="description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Brief description of this department..."
+              disabled={saving}
+              rows={4}
+              className={`${FORM_TEXTAREA} min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50`}
+            />
+          </div>
         </div>
 
-        <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-          <Label htmlFor="roomNumber">
-            Room Number <span className="text-muted-foreground">(Optional)</span>
-          </Label>
-
-          <Input
-            id="roomNumber"
-            value={roomNumber}
-            onChange={(event) => setRoomNumber(event.target.value)}
-            placeholder="e.g. 204"
-            disabled={saving}
-            className={FORM_INPUT}
-          />
-        </div>
+        {/* GENERAL ERROR */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {error}
+          </div>
+        )}
       </div>
-
-      {/* DEPARTMENT HEAD */}
-      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-        <Label htmlFor="departmentHead">
-          Department Head <span className="text-muted-foreground">(Optional)</span>
-        </Label>
-
-        <Input
-          id="departmentHead"
-          value={departmentHead}
-          onChange={(event) => setDepartmentHead(event.target.value)}
-          placeholder="e.g. Dr. Ravi Kumar"
-          disabled={saving}
-          className={FORM_INPUT}
-        />
-      </div>
-
-      {/* DESCRIPTION */}
-      <div className={`${FORM_FIELD_WRAPPER} space-y-1.5`}>
-        <Label htmlFor="description">
-          Description <span className="text-muted-foreground">(Optional)</span>
-        </Label>
-
-        <textarea
-          id="description"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="Brief description of this department..."
-          disabled={saving}
-          rows={4}
-          className={`${FORM_TEXTAREA} rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50`}
-        />
-      </div>
-
-      {/* GENERAL ERROR */}
-      {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
-
       {/* COMMON FORM ACTIONS */}
       <FormActions
         isEditMode={isEditMode}

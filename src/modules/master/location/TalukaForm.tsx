@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-import { createTaluka, getDistricts, updateTaluka } from "./location.service";
+import { createTaluka, getAllDistricts, updateTaluka } from "./location.service";
 import type { District, State, Taluka, TalukaFormValues } from "./location.types";
 
 interface TalukaFormProps {
@@ -50,7 +50,7 @@ export default function TalukaForm({
       setLoadingDistricts(true);
 
       try {
-        const result = await getDistricts({ limit: 1000 });
+        const result = await getAllDistricts();
         if (!cancelled) {
           setDistricts(result.filter((district) => district.isActive));
         }

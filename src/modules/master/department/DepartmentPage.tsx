@@ -39,6 +39,7 @@ import { getApiErrorMessage } from "@/lib/apiErrorMessage";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FORM_TEXT_DISPLAY } from "@/components/common/forms/form.styles";
 import { PageContainer } from "@/components/common/PageContainer";
 import {
   Dialog,
@@ -77,7 +78,9 @@ export default function DepartmentPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editDepartment, setEditDepartment] = useState<Department | null>(null);
-
+  const [addedNotification, setAddedNotification] = useState<{
+    departmentName: string;
+  } | null>(null);
   //pdf
   const handleExportPDF = () => {
     if (filteredDepartments.length === 0) {
@@ -262,6 +265,19 @@ export default function DepartmentPage() {
     };
   }, [filterOpen]);
 
+  //This automatically removes the notification after five minutes.
+  useEffect(() => {
+    if (!addedNotification) return;
+
+    const timeoutId = window.setTimeout(
+      () => {
+        setAddedNotification(null);
+      },
+      5 * 60 * 1000,
+    );
+
+    return () => window.clearTimeout(timeoutId);
+  }, [addedNotification]);
   // =========================================================
   // FILTER HELPERS
   // =========================================================
@@ -510,9 +526,15 @@ export default function DepartmentPage() {
   // FORM SUCCESS
   // =========================================================
 
-  const handleFormSuccess = async () => {
+  const handleFormSuccess = async (savedDepartment: Department, wasCreated: boolean) => {
     setFormOpen(false);
     setEditDepartment(null);
+
+    if (wasCreated) {
+      setAddedNotification({
+        departmentName: savedDepartment.departmentName,
+      });
+    }
 
     await loadDepartments();
   };
@@ -679,6 +701,33 @@ export default function DepartmentPage() {
           {totalDepartments} {totalDepartments === 1 ? "department" : "departments"} configured
         </p>
       </div>
+
+      {/*displays the added department notification*/}
+      {addedNotification && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex w-fit max-w-md items-center justify-between gap-3 rounded-xl border border-green-900 bg-green-800 px-4 py-2.5 text-sm text-white shadow-sm"
+        >
+          <div className="flex items-center gap-2">
+            <Check className="h-4 w-4 shrink-0 text-white" />
+
+            <p>
+              <span className="font-semibold">{addedNotification.departmentName}</span> department
+              added successfully.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setAddedNotification(null)}
+            aria-label="Dismiss notification"
+            className="shrink-0 rounded-md p-1 text-white/90 hover:bg-green-700 hover:text-white"
+          >
+            <X className="h-4 w-4 text-current" strokeWidth={2.5} />
+          </button>
+        </div>
+      )}
       {/*SEARCH / FILTER / ACTION BAR*/}
       <div
         className="
@@ -914,6 +963,7 @@ export default function DepartmentPage() {
             </div>
           </div>
         </div>
+
         {/* =================================================
             SELECTION CONTROLS
         ================================================== */}
@@ -1241,6 +1291,7 @@ export default function DepartmentPage() {
         }}
         title={editDepartment ? "Edit Department" : "Add Department"}
         description={editDepartment ? "Update the department details." : "Create a new department."}
+        scrollable
       >
         <DepartmentForm
           department={editDepartment}
@@ -1263,19 +1314,22 @@ export default function DepartmentPage() {
       >
         <DialogContent
           className="
-            w-[calc(100%-2rem)]
-            max-w-2xl
-max-h-[85vh]
-overflow-y-auto
-            
-            rounded-2xl
-            p-0
-          "
+    flex
+    h-[85dvh]
+    max-h-[85dvh]
+    w-[calc(100%-2rem)]
+    max-w-2xl
+    flex-col
+    gap-0
+    overflow-hidden
+    rounded-2xl
+    p-0
+  "
         >
           {selectedDepartment && (
             <>
               <div className="border-b bg-muted/20 px-6 py-5">
-                <DialogHeader>
+                <DialogHeader className="shrink-0 border-b px-6 py-4">
                   <div className="flex items-start gap-4">
                     <div
                       className="
@@ -1306,7 +1360,7 @@ overflow-y-auto
                 </DialogHeader>
               </div>
 
-              <div className="space-y-5 px-6 py-5">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-5">
                 {/* STATUS */}
 
                 <div className="rounded-xl border bg-card p-4 shadow-sm">
@@ -1446,10 +1500,10 @@ overflow-y-auto
 
                   {/* DESCRIPTION */}
 
-                  <div className="rounded-xl border bg-muted/20 p-4">
+                  <div className="min-w-0 w-full rounded-xl border bg-muted/20 p-4">
                     <p className="text-xs font-medium text-muted-foreground">Description</p>
 
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">
+                    <p className={FORM_TEXT_DISPLAY}>
                       {selectedDepartment.description || "No description provided."}
                     </p>
                   </div>
@@ -1511,10 +1565,17 @@ overflow-y-auto
       >
         <DialogContent
           className="
-            w-[calc(100%-2rem)]
-            max-w-md
-            rounded-2xl
-          "
+    flex
+    h-[85dvh]
+    max-h-[85dvh]
+    w-[calc(100%-2rem)]
+    max-w-3xl
+    flex-col
+    gap-0
+    overflow-hidden
+    rounded-2xl
+    p-0
+  "
         >
           {selectedDepartment && (
             <>
@@ -1552,7 +1613,7 @@ overflow-y-auto
                 </p>
               </div>
 
-              <DialogFooter>
+              <DialogFooter className="shrink-0 border-t bg-background px-6 py-4">
                 <Button
                   type="button"
                   variant="outline"
