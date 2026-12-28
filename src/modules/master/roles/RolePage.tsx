@@ -627,195 +627,195 @@ export default function RolePage() {
           </div>
         </div>
       </div>
-<div className="print-area space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 ">
-        <KpiCard
-          title="Total Roles"
-          value={pagination.totalRecords}
-          description="Total records matching current filters"
-          icon={FileText}
-          className="border-sky-200 bg-sky-50/60"
-          iconClassName="bg-sky-100 text-sky-600"
-        />
+      <div className="print-area space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 ">
+          <KpiCard
+            title="Total Roles"
+            value={pagination.totalRecords}
+            description="Total records matching current filters"
+            icon={FileText}
+            className="border-sky-200 bg-sky-50/60"
+            iconClassName="bg-sky-100 text-sky-600"
+          />
 
-        <KpiCard
-          title="Active"
-          value={roles.filter((role) => role.status === "ACTIVE").length}
-          description="Active roles on this page"
-          icon={Activity}
-          className="border-emerald-200 bg-emerald-50/60"
-          iconClassName="bg-emerald-100 text-emerald-600"
-        />
+          <KpiCard
+            title="Active"
+            value={roles.filter((role) => role.status === "ACTIVE").length}
+            description="Active roles on this page"
+            icon={Activity}
+            className="border-emerald-200 bg-emerald-50/60"
+            iconClassName="bg-emerald-100 text-emerald-600"
+          />
 
-        <KpiCard
-          title="Inactive"
-          value={roles.filter((role) => role.status === "INACTIVE").length}
-          description="Inactive roles on this page"
-          icon={X}
-          className="border-rose-200 bg-rose-50/60"
-          iconClassName="bg-rose-100 text-rose-600"
-        />
+          <KpiCard
+            title="Inactive"
+            value={roles.filter((role) => role.status === "INACTIVE").length}
+            description="Inactive roles on this page"
+            icon={X}
+            className="border-rose-200 bg-rose-50/60"
+            iconClassName="bg-rose-100 text-rose-600"
+          />
 
-        <KpiCard
-          title="Current Page"
-          value={currentPage}
-          description={`Page ${currentPage} of ${pagination.totalPages}`}
-          icon={BriefcaseBusiness}
-          className="border-violet-200 bg-violet-50/60"
-          iconClassName="bg-violet-100 text-violet-600"
-        />
-      </div>
-
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-background shadow-sm print:border-0 print:shadow-none">
-        <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between print:hidden">
-          <div>
-            <h2 className="text-lg font-semibold">Role List</h2>
-            <p className="text-sm text-muted-foreground">
-              Total Records: {pagination.totalRecords}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedRoleIds.length > 0 && (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={openBulkDeleteDialog}
-                disabled={deleting}
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete Selected ({selectedRoleIds.length})
-              </Button>
-            )}
-
-            <Button type="button" variant="outline" size="sm" onClick={exportExcel}>
-              <Download className="mr-2 h-4 w-4" />
-              Export Excel
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={exportPDF}
-              disabled={loading || roles.length === 0}
-              title="Download Role Report as PDF"
-            >
-              <FileDown className="mr-2 h-4 w-4" />
-              Download PDF
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={printReport}>
-              <Printer className="mr-2 h-4 w-4" />
-              Print Report
-            </Button>
-
-            <RefreshButton onRefresh={() => void loadRoles()} loading={loading} />
-
-            <Button type="button" size="sm" onClick={handleAdd}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add New Role
-            </Button>
-          </div>
+          <KpiCard
+            title="Current Page"
+            value={currentPage}
+            description={`Page ${currentPage} of ${pagination.totalPages}`}
+            icon={BriefcaseBusiness}
+            className="border-violet-200 bg-violet-50/60"
+            iconClassName="bg-violet-100 text-violet-600"
+          />
         </div>
 
-        <div className="border-b border-slate-200 px-5 py-4 print:hidden">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              onClear={() => setSearch("")}
-              placeholder="Search role ID, name, department category..."
-              containerClassName="lg:max-w-md"
-            />
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-background shadow-sm print:border-0 print:shadow-none">
+          <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between print:hidden">
+            <div>
+              <h2 className="text-lg font-semibold">Role List</h2>
+              <p className="text-sm text-muted-foreground">
+                Total Records: {pagination.totalRecords}
+              </p>
+            </div>
 
-            <div className="flex items-center gap-2">
-              <Select
-                value={statusFilter}
-                onValueChange={(value) => setStatusFilter(value as "ALL" | RoleStatus)}
-              >
-                <SelectTrigger className="w-[160px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Status</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedRoleIds.length > 0 && (
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="Clear status filter"
-                  aria-label="Clear status filter"
-                  onClick={() => setStatusFilter("ALL")}
+                  variant="destructive"
+                  size="sm"
+                  onClick={openBulkDeleteDialog}
+                  disabled={deleting}
                 >
-                  <X className="h-4 w-4" />
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Selected ({selectedRoleIds.length})
                 </Button>
               )}
+
+              <Button type="button" variant="outline" size="sm" onClick={exportExcel}>
+                <Download className="mr-2 h-4 w-4" />
+                Export Excel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={exportPDF}
+                disabled={loading || roles.length === 0}
+                title="Download Role Report as PDF"
+              >
+                <FileDown className="mr-2 h-4 w-4" />
+                Download PDF
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={printReport}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print Report
+              </Button>
+
+              <RefreshButton onRefresh={() => void loadRoles()} loading={loading} />
+
+              <Button type="button" size="sm" onClick={handleAdd}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add New Role
+              </Button>
             </div>
           </div>
-        </div>
 
-        {!loading && roles.length > 0 && (
-          <div className="print-hide flex items-center gap-2 border-b border-slate-200 px-5 py-3">
-            <Checkbox
-              checked={allCurrentPageSelected}
-              onCheckedChange={(checked) => handleSelectAll(checked === true)}
-              aria-label="Select all roles on this page"
-            />
-            <span className="text-sm text-muted-foreground">Select all on this page</span>
+          <div className="border-b border-slate-200 px-5 py-4 print:hidden">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch("")}
+                placeholder="Search role ID, name, department category..."
+                containerClassName="lg:max-w-md"
+              />
+
+              <div className="flex items-center gap-2">
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => setStatusFilter(value as "ALL" | RoleStatus)}
+                >
+                  <SelectTrigger className="w-[160px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Status</SelectItem>
+                    <SelectItem value="ACTIVE">Active</SelectItem>
+                    <SelectItem value="INACTIVE">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Clear status filter"
+                    aria-label="Clear status filter"
+                    onClick={() => setStatusFilter("ALL")}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
-        )}
 
-        <div className="px-5 print:px-0">
-          {loading ? (
-            <DataTableSkeleton
-              rows={pageSize > 10 ? 10 : pageSize}
-              columns={8}
-              statCards={0}
-              showHeader={false}
-              showTabs={false}
-              showToolbar={false}
-            />
-          ) : (
-            <DataTable
-              columns={columns}
-              data={roles}
-              getRowKey={(role) => role._id}
-              loading={false}
-              emptyMessage={
-                loadError
-                  ? "Unable to load roles."
-                  : debouncedSearch || statusFilter !== "ALL"
-                    ? "No roles match the current search or filters."
-                    : "No role records found."
-              }
-            />
+          {!loading && roles.length > 0 && (
+            <div className="print-hide flex items-center gap-2 border-b border-slate-200 px-5 py-3">
+              <Checkbox
+                checked={allCurrentPageSelected}
+                onCheckedChange={(checked) => handleSelectAll(checked === true)}
+                aria-label="Select all roles on this page"
+              />
+              <span className="text-sm text-muted-foreground">Select all on this page</span>
+            </div>
           )}
-        </div>
 
-        {!loading && pagination.totalRecords > 0 && (
-          <div className="print-hide flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <DataTablePageSize
-                value={pageSize}
-                onChange={setPageSize}
-                options={[10, 25, 50, 100]}
+          <div className="px-5 print:px-0">
+            {loading ? (
+              <DataTableSkeleton
+                rows={pageSize > 10 ? 10 : pageSize}
+                columns={8}
+                statCards={0}
+                showHeader={false}
+                showTabs={false}
+                showToolbar={false}
+              />
+            ) : (
+              <DataTable
+                columns={columns}
+                data={roles}
+                getRowKey={(role) => role._id}
+                loading={false}
+                emptyMessage={
+                  loadError
+                    ? "Unable to load roles."
+                    : debouncedSearch || statusFilter !== "ALL"
+                      ? "No roles match the current search or filters."
+                      : "No role records found."
+                }
+              />
+            )}
+          </div>
+
+          {!loading && pagination.totalRecords > 0 && (
+            <div className="print-hide flex flex-col gap-3 border-t border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <DataTablePageSize
+                  value={pageSize}
+                  onChange={setPageSize}
+                  options={[10, 25, 50, 100]}
+                />
+              </div>
+
+              <DataTablePagination
+                currentPage={currentPage}
+                totalPages={pagination.totalPages}
+                onPageChange={setCurrentPage}
               />
             </div>
-
-            <DataTablePagination
-              currentPage={currentPage}
-              totalPages={pagination.totalPages}
-              onPageChange={setCurrentPage}
-            />
-          </div>
-        )}
-      </section>
-</div>
+          )}
+        </section>
+      </div>
       {loadError && !loading && (
         <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center print:hidden">
           <p className="font-medium text-destructive">Unable to load roles</p>
@@ -908,9 +908,12 @@ export default function RolePage() {
                 </div>
               </div>
 
-              <div>
-                <p className="text-sm text-muted-foreground">Description</p>
-                <p className="mt-1 text-sm">{viewRole.description || "-"}</p>
+              <div className="rounded-xl border border-slate-200 bg-muted/20 p-4">
+                <p className="mb-2 text-sm font-medium text-muted-foreground">DESCRIPTION</p>
+
+                <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-6">
+                  {viewRole.description?.trim() || "-"}
+                </p>
               </div>
             </div>
           ) : null}

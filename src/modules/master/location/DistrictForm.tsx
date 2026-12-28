@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -125,21 +125,18 @@ export default function DistrictForm({
 
           <div className="space-y-2">
             <Label htmlFor="district-state">State</Label>
-            <select
-              id="district-state"
+            <SearchableSelect
               value={stateId}
-              onChange={(event) => setStateId(event.target.value)}
+              onValueChange={setStateId}
+              options={states.map((state) => ({
+                value: state._id,
+                label: `${state.name} (${state.code})`,
+              }))}
+              placeholder="Select state"
+              searchPlaceholder="Search state..."
+              emptyMessage="No state found."
               disabled={loadingStates}
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="">{loadingStates ? "Loading states..." : "Select state"}</option>
-              {states.map((state) => (
-                <option key={state._id} value={state._id}>
-                  {state.name} ({state.code})
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <DialogFooter>

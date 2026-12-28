@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-
+import { SearchableSelect } from "@/components/common/forms/SearchableSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -125,23 +125,18 @@ export default function TalukaForm({
 
           <div className="space-y-2">
             <Label htmlFor="taluka-district">District</Label>
-            <select
-              id="taluka-district"
+            <SearchableSelect
               value={districtId}
-              onChange={(event) => setDistrictId(event.target.value)}
+              onValueChange={setDistrictId}
+              options={districts.map((district) => ({
+                value: district._id,
+                label: district.name,
+              }))}
+              placeholder="Select district"
+              searchPlaceholder="Search district..."
+              emptyMessage="No district found."
               disabled={loadingDistricts}
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="">
-                {loadingDistricts ? "Loading districts..." : "Select district"}
-              </option>
-              {districts.map((district) => (
-                <option key={district._id} value={district._id}>
-                  {district.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <DialogFooter>
